@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>현장 사진보드 - 루원시티2차</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; }
+    body { margin: 0; padding: 16px; background: #f4f6f8; color: #222; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h1 { font-size: 1.3rem; margin: 0 0 16px; text-align: center; color: #1a365d; }
+    .section { margin-bottom: 16px; }
+    .label { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; display: block; color: #444; }
+    input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+    .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .btn-grid.floor { grid-template-columns: repeat(2, 1fr); }
+    .opt-btn { padding: 10px 4px; border: 1px solid #d0d7de; background: #fff; border-radius: 8px; font-size: 0.95rem; cursor: pointer; font-weight: 500; }
+    .opt-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 700; }
+    .pit-row { display: flex; gap: 8px; align-items: center; }
+    .pit-prefix { font-weight: 700; font-size: 1.1rem; }
+    .toggle-btn { padding: 10px 14px; border: 1px solid #d0d7de; background: #f8fafc; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .toggle-btn.active { background: #059669; color: #fff; border-color: #059669; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; background: #eff6ff; padding: 12px; border-radius: 8px; font-weight: 600; color: #1e40af; cursor: pointer; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .file-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px; background: #334155; color: #fff; border-radius: 10px; font-weight: 700; cursor: pointer; text-align: center; }
+    .file-btn.cam { background: #0284c7; }
+    input[type="file"] { display: none; }
+    #previewArea { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .preview-item { position: relative; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; background: #000; }
+    .preview-item img { width: 100%; display: block; }
+    .del-btn { position: absolute; top: 8px; right: 8px; background: rgba(220,38,38,0.9); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-weight: 700; cursor: pointer; }
+    .bottom-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 20px; }
+    .save-btn { padding: 16px; background: #16a34a; color: #fff; border: none; border-radius: 10px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+    .reset-btn { padding: 16px; background: #e2e8f0; color: #334155; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>현장 사진 보드판 넣기</h1>
+
+  <div class="section">
+    <span class="label">현장명</span>
+    <input type="text" id="siteName" value="루원시티2차 SK readers' VIEW 아파트">
+  </div>
+
+  <div class="section">
+    <span class="label">위치 (동)</span>
+    <div class="btn-grid" id="dongGroup">
+      <button type="button" class="opt-btn">101동</button>
+      <button type="button" class="opt-btn">102동</button>
+      <button type="button" class="opt-btn">103동</button>
+      <button type="button" class="opt-btn">104동</button>
+      <button type="button" class="opt-btn">105동</button>
+      <button type="button" class="opt-btn">106동</button>
+      <button type="button" class="opt-btn">107동</button>
+      <button type="button" class="opt-btn">108동</button>
+      <button type="button" class="opt-btn">109동</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <span class="label">층수</span>
+    <div class="btn-grid floor" id="floorGroup">
+      <button type="button" class="opt-btn">지하 1층</button>
+      <button type="button" class="opt-btn">지하 2층</button>
+      <button type="button" class="opt-btn">지하 3층</button>
+      <button type="button" class="opt-btn">지하 4층</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <span class="label">피트 번호 / 구역</span>
+    <div class="pit-row">
+      <span class="pit-prefix">PIT-</span>
+      <input type="text" id="pitInput" placeholder="번호 입력 (예: 01)">
+      <button type="button" class="toggle-btn" id="pumpBtn">펌프실</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <span class="label">내용</span>
+    <input type="text" id="contentInput" placeholder="작업 내용을 입력하세요">
+  </div>
+
+  <label class="checkbox-row">
+    <input type="checkbox" id="mergeCheck"> 2장씩 합치기 (옵션) 기본: 1장씩 개별 저장
+  </label>
+
+  <div class="action-row">
+    <label class="file-btn">🖼 앨범 선택<input type="file" id="albumInput" accept="image/*" multiple></label>
+    <label class="file-btn cam">📷 4:3 사진 촬영<input type="file" id="camInput" accept="image/*" capture="environment"></label>
+  </div>
+
+  <div id="previewArea"></div>
+
+  <div class="bottom-row">
+    <button type="button" class="save-btn" id="saveBtn">💾 한 번에 저장하기</button>
+    <button type="button" class="reset-btn" id="resetBtn">➡ 다음</button>
+  </div>
+</div>
+
+<script>
+  let selectedDong = "";
+  let selectedFloor = "";
+  let isPumpRoom = false;
+  let rawImages = []; // 업로드된 원본 이미지 객체들
+
+  // 버튼 선택 이벤트 (동, 층수)
+  function setupButtonGroup(groupId, callback) {
+    const btns = document.querySelectorAll(`#${groupId} .opt-btn`);
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        btns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        callback(btn.textContent);
+        renderPreviews();
+      });
+    });
+  }
+  setupButtonGroup('dongGroup', val => selectedDong = val);
+  setupButtonGroup('floorGroup', val => selectedFloor = val);
+
+  // 펌프실 토글 & 입력창 실시간 반영
+  const pumpBtn = document.getElementById('pumpBtn');
+  pumpBtn.addEventListener('click', () => {
+    isPumpRoom = !isPumpRoom;
+    pumpBtn.classList.toggle('active', isPumpRoom);
+    renderPreviews();
+  });
+
+  ['siteName', 'pitInput', 'contentInput'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderPreviews);
+  });
+  document.getElementById('mergeCheck').addEventListener('change', renderPreviews);
+
+  // 피트 번호 입력창 터치 시 기존 내용 바로 비우기
+  document.getElementById('pitInput').addEventListener('focus', function() {
+    this.value = '';
+    renderPreviews();
+  });
+
+  // 사진 추가 처리
+  function handleFiles(files) {
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          rawImages.push(img);
+          renderPreviews();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  document.getElementById('albumInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('camInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
+
+  // 현재 입력된 정보 텍스트 반환
+  function getBoardInfo() {
+    const site = document.getElementById('siteName').value.trim();
+    const pitRaw = document.getElementById('pitInput').value.trim();
+    const pit = pitRaw ? `PIT-${pitRaw}` : (isPumpRoom ? '펌프실' : '');
+    const loc = [selectedDong, selectedFloor, (pitRaw && isPumpRoom ? '펌프실' : '')].filter(Boolean).join(' ');
+    const content = document.getElementById('contentInput').value.trim();
+    const today = new Date().toISOString().slice(0, 10);
+    return { site, pit, loc, content, today };
+  }
+
+  // 캔버스에 4:3 비율 사진 + 보드판 그리기
+  function drawSingleBoard(img) {
+    const canvas = document.createElement('canvas');
+    const W = 1200, H = 900; // 4:3 고화질
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 이미지 4:3 꽉 차게 자르기 (Center Crop)
+    const targetRatio = W / H;
+    const imgRatio = img.width / img.height;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgRatio > targetRatio) {
+      sw = img.height * targetRatio;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / targetRatio;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+
+    // 좌측 하단 보드판 그리기
+    const { site, pit, loc, content, today } = getBoardInfo();
+    const bw = 460, bh = 230, bx = 24, by = H - bh - 24;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx, by, bw, bh);
+
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(site.slice(0, 22), bx + 16, by + 38);
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillText(`위치: ${[loc, pit].filter(Boolean).join(' / ') || '-'}`, bx + 16, by + 85);
+    ctx.fillStyle = '#111';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(`내용: ${content || '-'}`, bx + 16, by + 135);
+    ctx.fillStyle = '#555';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`일자: ${today}`, bx + 16, by + 185);
+
+    return canvas;
+  }
+
+  // 최종 결과물 캔버스 배열 생성 (1장씩 또는 2장씩 합치기)
+  function buildFinalCanvases() {
+    const isMerge = document.getElementById('mergeCheck').checked;
+    const singles = rawImages.map(img => drawSingleBoard(img));
+    if (!isMerge) return singles;
+
+    const mergedList = [];
+    for (let i = 0; i < singles.length; i += 2) {
+      if (i + 1 < singles.length) {
+        const mCanvas = document.createElement('canvas');
+        mCanvas.width = 2420; mCanvas.height = 900;
+        const mCtx = mCanvas.getContext('2d');
+        mCtx.fillStyle = '#ffffff';
+        mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+        mCtx.drawImage(singles[i], 0, 0);
+        mCtx.drawImage(singles[i + 1], 1220, 0);
+        mergedList.push(mCanvas);
+      } else {
+        mergedList.push(singles[i]);
+      }
+    }
+    return mergedList;
+  }
+
+  // 화면 미리보기 갱신
+  function renderPreviews() {
+    const area = document.getElementById('previewArea');
+    area.innerHTML = '';
+    const canvases = buildFinalCanvases();
+    canvases.forEach((canvas, idx) => {
+      const div = document.createElement('div');
+      div.className = 'preview-item';
+      const img = document.createElement('img');
+      img.src = canvas.toDataURL('image/jpeg', 0.85);
+      const del = document.createElement('button');
+      del.className = 'del-btn';
+      del.textContent = '삭제';
+      del.onclick = () => {
+        const isMerge = document.getElementById('mergeCheck').checked;
+        rawImages.splice(isMerge ? idx * 2 : idx, isMerge ? 2 : 1);
+        renderPreviews();
+      };
+      div.appendChild(img);
+      div.appendChild(del);
+      area.appendChild(div);
+    });
+  }
+
+  // ★ 핵심 기능: 현장명 -> 피트번호 순 파일명 + 스마트폰 한 번에 갤러리 저장 ★
+  document.getElementById('saveBtn').addEventListener('click', async () => {
+    const canvases = buildFinalCanvases();
+    if (canvases.length === 0) return alert('촬영하거나 앨범에서 사진을 먼저 추가해 주세요.');
+
+    const { site, pit, loc, content } = getBoardInfo();
+    // 파일명 조합: 현장명 -> 피트번호 -> 나머지(위치, 내용, 번호)
+    const makeName = (idx) => {
+      const parts = [site, pit, loc, content, `${idx + 1}`].filter(Boolean);
+      return parts.join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+    };
+
+    const files = await Promise.all(canvases.map((canvas, idx) => {
+      return new Promise(resolve => {
+        canvas.toBlob(blob => {
+          resolve(new File([blob], makeName(idx), { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.92);
+      });
+    }));
+
+    // 방법 1: 스마트폰 공유 창(Web Share API)으로 한 번에 갤러리 저장
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try {
+        await navigator.share({ files, title: `${site}_${pit}` });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    // PC 환경 예외 처리: 순차 자동 다운로드
+    for (const file of files) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      await new Promise(r => setTimeout(r, 300));
+    }
+  });
+
+  // 다음(초기화) 버튼: 사진과 피트/내용만 비우고 현장명·동·층수는 유지해 연속 작업 편리하게 함
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    rawImages = [];
+    document.getElementById('pitInput').value = '';
+    document.getElementById('contentInput').value = '';
+    renderPreviews();
+  });
+</script>
+</body>
+</html>
+
