@@ -49,7 +49,7 @@ input[type=file]{display:none}
 <div class="box">
   <h1>현장 사진 보드판 넣기</h1>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
-  <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW 아파트"></div>
+  <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
   <div class="sec">
     <span class="lbl">저장 폴더 지정 및 층별 일괄생성</span>
     <div class="frow">
@@ -88,7 +88,7 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v2',$=id=>document.getElementById(id);
+const K='sk2_voice_v4',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null;
@@ -113,19 +113,27 @@ const updPath=()=>{
   $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
 };
 
+const getOrCreateDir=async(parentHandle,name)=>{
+  try{
+    return await parentHandle.getDirectoryHandle(name,{create:false});
+  }catch(e){
+    return await parentHandle.getDirectoryHandle(name,{create:true});
+  }
+};
+
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1.08;window.speechSynthesis.speak(u);},50);
+  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.9;window.speechSynthesis.speak(u);},50);
 };
 
 const speakAsync=txt=>new Promise(res=>{
   if(!('speechSynthesis'in window))return res();
   window.speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1.05;
+  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.9;
   u.onend=()=>res();u.onerror=()=>res();
   window.speechSynthesis.speak(u);
-  setTimeout(res,4500);
+  setTimeout(res,5500);
 });
 
 const stopActiveRec=()=>{
@@ -299,10 +307,10 @@ $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
     if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
-    let base=dirH.name.toLowerCase().startsWith('download')?await dirH.getDirectoryHandle('SK2',{create:true}):dirH;
+    let base=dirH.name.toLowerCase()==='download'?await getOrCreateDir(dirH,'SK2'):dirH;
     let ym=ymPrefix();
-    for(let f of new Array('B1F','B2F','B3F','B4F'))await base.getDirectoryHandle(`${ym}_${f}`,{create:true});
-    alert(`${ym}_B1F ~ B4F 폴더 4개가 생성되었습니다.`);
+    for(let f of new Array('B1F','B2F','B3F','B4F'))await getOrCreateDir(base,`${ym}_${f}`);
+    alert(`[${base.name}] 폴더 안에\n${ym}_B1F ~ B4F 폴더 4개가 준비되었습니다.`);
     log(`${ym} 층별 폴더 생성 완료`);
   }catch(e){dirH=null;if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);}
 };
@@ -314,7 +322,7 @@ const doNext=(silent=false)=>{
   unsv();uh();rnd();sv();
   if(!silent){
     let cur=new Array(dng,flr).filter(Boolean).join(', ');
-    let msg=cur?`현재 위치는 ${cur} 입니다.`:'선택된 위치가 없습니다.';
+    let msg=cur?`현재 위치는 ${cur} 입니다. 다음 위치를 꼭 확인하세요.`:'선택된 위치가 없습니다. 다음 위치를 꼭 확인하세요.';
     speakNow(msg);log(msg);
   }
 };
@@ -354,8 +362,8 @@ $('sBtn').onclick=async()=>{
   let sub=cleanDir(),folderLabel=sub?`Download/SK2/${sub}`:'Download/SK2';
   if(picked){
     try{
-      let td=picked.name.toLowerCase().startsWith('download')?await picked.getDirectoryHandle('SK2',{create:true}):picked;
-      if(sub)td=await td.getDirectoryHandle(sub,{create:true});
+      let td=picked.name.toLowerCase()==='download'?await getOrCreateDir(picked,'SK2'):picked;
+      if(sub)td=await getOrCreateDir(td,sub);
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
       svd=true;
       await fin(bs.length,folderLabel);return;
