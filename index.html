@@ -88,9 +88,9 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v4',$=id=>document.getElementById(id);
+const K='sk2_voice_v5',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
-let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
+let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null;
 
 const localDateStr=()=>{
@@ -113,21 +113,22 @@ const updPath=()=>{
   $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
 };
 
+const openSK2Dir=async()=>{
+  if(dirH)return dirH;
+  dirH=await window.showDirectoryPicker({
+    id:'sk2_base_dir',
+    mode:'readwrite',
+    startIn:'downloads'
+  });
+  return dirH;
+};
+
 const getOrCreateDir=async(parentHandle,name)=>{
-  let h;
   try{
-    h=await parentHandle.getDirectoryHandle(name,{create:false});
+    return await parentHandle.getDirectoryHandle(name,{create:false});
   }catch(e){
-    h=await parentHandle.getDirectoryHandle(name,{create:true});
+    return await parentHandle.getDirectoryHandle(name,{create:true});
   }
-  if(h&&h.requestPermission){
-    try{
-      if((await h.queryPermission({mode:'readwrite'}))!=='granted'){
-        await h.requestPermission({mode:'readwrite'});
-      }
-    }catch(e){}
-  }
-  return h;
 };
 
 const speakNow=txt=>{
@@ -315,29 +316,23 @@ const rnd=()=>{
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
-    if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
-    if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
-      await dirH.requestPermission({mode:'readwrite'});
-    }
-    let base=dirH.name.toLowerCase()==='download'?await getOrCreateDir(dirH,'SK2'):dirH;
+    let picked=await openSK2Dir();
+    let base=picked.name.toLowerCase()==='download'?await getOrCreateDir(picked,'SK2'):picked;
     let ym=ymPrefix();
-    subHandles={};
-    let okList=[];
+    let created=[];
     for(let f of new Array('B1F','B2F','B3F','B4F')){
-      let folderName=`${ym}_${f}`;
-      let sh=await getOrCreateDir(base,folderName);
-      subHandles[folderName]=sh;
-      let tmp=await sh.getFileHandle('.init',{create:true});
-      let w=await tmp.createWritable();
-      await w.write('ok');
+      let fn=`${ym}_${f}`;
+      let sh=await getOrCreateDir(base,fn);
+      let marker=await sh.getFileHandle('폴더확인.txt',{create:true});
+      let w=await marker.createWritable();
+      await w.write(`${fn} 폴더 생성됨`);
       await w.close();
-      await sh.removeEntry('.init');
-      okList.push(folderName);
+      created.push(fn);
     }
-    alert(`[${base.name}] 폴더 안에\n${okList.join(', ')}\n4개 폴더 생성 및 쓰기 권한 확인 완료!`);
-    log(`${base.name} 층별 폴더 4개 생성·권한 승인 완료`);
+    alert(`[${base.name}] 폴더 안에\n${created.join(', ')}\n4개 폴더가 실제 생성되었습니다!`);
+    log(`${base.name} 층별 폴더 4개 생성 완료`);
   }catch(e){
-    dirH=null;subHandles={};
+    dirH=null;
     if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);
   }
 };
@@ -383,15 +378,11 @@ $('sBtn').onclick=async()=>{
   let picked=null;
   if('showDirectoryPicker'in window){
     try{
-      if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
-      if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
-        await dirH.requestPermission({mode:'readwrite'});
-      }
-      picked=dirH;
+      picked=await openSK2Dir();
     }catch(e){
-      dirH=null;subHandles={};
+      dirH=null;
       $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
-      if(e.name!=='AbortError')alert('폴더 권한 오류: '+e.message);
+      if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
       return;
     }
   }
@@ -400,11 +391,7 @@ $('sBtn').onclick=async()=>{
   if(picked){
     try{
       let base=picked.name.toLowerCase()==='download'?await getOrCreateDir(picked,'SK2'):picked;
-      let td=base;
-      if(sub){
-        td=subHandles[sub]||await getOrCreateDir(base,sub);
-        subHandles[sub]=td;
-      }
+      let td=sub?await getOrCreateDir(base,sub):base;
       for(let it of bs){
         let f=await td.getFileHandle(it.n,{create:true});
         let w=await f.createWritable();
@@ -415,6 +402,7 @@ $('sBtn').onclick=async()=>{
       await fin(bs.length,folderLabel);
       return;
     }catch(e){
+      dirH=null;
       alert('폴더 저장 오류: '+e.message);
       $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
       return;
