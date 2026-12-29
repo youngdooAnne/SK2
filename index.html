@@ -36,6 +36,7 @@ input[type=file]{display:none}
 .sbtn{padding:15px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700}
 .sbtn.done{background:#475569}
 .rbtn{padding:15px;background:#e2e8f0;border:none;border-radius:10px;font-weight:700}
+#diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -59,14 +60,16 @@ input[type=file]{display:none}
     <button type="button" class="sbtn" id="sBtn">💾 한 번에 저장하기</button>
     <button type="button" class="rbtn" id="rBtn">➡ 다음</button>
   </div>
+  <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
 <script>
-const K='sk2_clean',$=id=>document.getElementById(id);
+const K='sk2_test',$=id=>document.getElementById(id);
+const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
 
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
-  b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();};
+  b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();log(v+' 선택됨');};
   el.appendChild(b);
 });
 mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동'),$('dGrp'),v=>dng=v);
@@ -76,13 +79,13 @@ const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,dn
 const unsv=()=>{svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
-$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();};
+$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();log('펌프실 토글: '+pmp);};
 new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
 $('mrg').onchange=()=>{unsv();rnd();sv();};
 
 const add=fl=>Array.from(fl).forEach(f=>{
   let r=new FileReader();
-  r.onload=e=>{let im=new Image();im.onload=()=>{imgs.push(im);unsv();rnd();};im.src=e.target.result;};
+  r.onload=e=>{let im=new Image();im.onload=()=>{imgs.push(im);unsv();rnd();log('사진 추가됨 (총 '+imgs.length+'장)');};im.src=e.target.result;};
   r.readAsDataURL(f);
 });
 $('alb').onchange=e=>{add(e.target.files);e.target.value='';};
@@ -122,7 +125,7 @@ const rnd=()=>{
     let im=document.createElement('img');im.src=c.toDataURL('image/jpeg',.85);d.appendChild(im);
     if(svd){let b=document.createElement('span');b.className='badge';b.textContent='✔ 저장됨';d.appendChild(b);}
     let dl=document.createElement('button');dl.className='dbtn';dl.textContent='삭제';
-    dl.onclick=()=>{let m=$('mrg').checked;imgs.splice(m?i*2:i,m?2:1);unsv();rnd();};
+    dl.onclick=()=>{let m=$('mrg').checked;imgs.splice(m?i*2:i,m?2:1);unsv();rnd();log('사진 삭제됨');};
     d.appendChild(dl);$('prev').appendChild(d);
   });
 };
@@ -130,39 +133,35 @@ const fin=n=>{
   let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l}=inf();
   svd=true;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}장)`;
   lst={txt:`${new Array(l,p).filter(Boolean).join(' ')||'위치미지정'} (${n}장 · ${t})`,pit:pr||p};
-  uh();rnd();sv();
+  uh();rnd();sv();log(`저장 완료 (${n}장)`);
 };
 $('sBtn').onclick=async()=>{
-  let cs=bld();if(!cs.length)return alert('사진을 먼저 추가하세요.');
+  log('저장 버튼 클릭됨');
+  let cs=bld();if(!cs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
   let{s,p,l,c}=inf(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
   let bs=await Promise.all(cs.map((v,i)=>new Promise(r=>v.toBlob(b=>r({n:nm(i),b}),'image/jpeg',.92))));
   if('showDirectoryPicker'in window){
     try{
+      log('폴더 선택창 호출 중...');
       if(!dirH)dirH=await window.showDirectoryPicker({id:'sk2-download-folder',mode:'readwrite',startIn:'downloads'});
       let td=dirH.name.toLowerCase().startsWith('download')?await dirH.getDirectoryHandle('SK2',{create:true}):dirH;
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
       fin(bs.length);alert(`Download/SK2 폴더에 ${bs.length}장 저장 완료`);return;
-    }catch(e){dirH=null;if(e.name==='AbortError')return;}
+    }catch(e){dirH=null;log('폴더선택 예외: '+e.name);if(e.name==='AbortError')return;}
   }
+  log('일반 다운로드 실행 중...');
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.n;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
   fin(bs.length);
 };
 $('rBtn').onclick=()=>{
+  log('다음 버튼 클릭됨');
   if(imgs.length&&!svd&&!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
-  imgs=new Array();$('pit').value='';$('cnt').value='';unsv();uh();rnd();sv();
+  imgs=new Array();$('pit').value='';$('cnt').value='';unsv();uh();rnd();sv();log('다음 구역 초기화 완료');
 };
 window.onload=()=>{
-  localStorage.removeItem('sk2_min');localStorage.removeItem('sk2_v3');
-  let r=localStorage.getItem(K);if(!r)return;
-  try{
-    let o=JSON.parse(r);
-    if(o.site)$('site').value=o.site;
-    if(o.dng){dng=o.dng;document.querySelectorAll('#dGrp .obtn').forEach(b=>{if(b.textContent===dng)b.classList.add('act');});}
-    if(o.flr){flr=o.flr;document.querySelectorAll('#fGrp .obtn').forEach(b=>{if(b.textContent===flr)b.classList.add('act');});}
-    if(o.pmp){pmp=true;$('pump').classList.add('act');}
-    if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;
-    if(o.lst){lst=o.lst;uh();}
-  }catch(e){}
+  let r=localStorage.getItem(K);
+  if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.dng){dng=o.dng;document.querySelectorAll('#dGrp .obtn').forEach(b=>{if(b.textContent===dng)b.classList.add('act');});}if(o.flr){flr=o.flr;document.querySelectorAll('#fGrp .obtn').forEach(b=>{if(b.textContent===flr)b.classList.add('act');});}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;if(o.lst){lst=o.lst;uh();}}catch(e){}}
+  log('정상 작동 준비 완료 (버튼 테스트 가능)');
 };
 </script>
 </body>
