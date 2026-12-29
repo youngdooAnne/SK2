@@ -16,7 +16,7 @@ h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
 input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
-.obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer}
+.obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer;font-size:.9rem}
 .obtn.act{background:#2563eb;color:#fff;font-weight:700}
 .prow{display:flex;gap:8px;align-items:center}
 .tbtn{padding:9px 12px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:700;white-space:nowrap}
@@ -44,7 +44,7 @@ input[type=file]{display:none}
   <h1>현장 사진 보드판 넣기</h1>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
   <div class="sec"><span class="lbl">현장명</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW 아파트"></div>
-  <div class="sec"><span class="lbl">위치 (동)</span><div class="g3" id="dGrp"></div></div>
+  <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
   <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
   <div class="sec"><span class="lbl">피트 번호 / 구역</span>
     <div class="prow"><b>PIT-</b><input type="text" id="pit" placeholder="번호 입력"><button type="button" class="tbtn" id="pump">펌프실</button></div>
@@ -63,29 +63,37 @@ input[type=file]{display:none}
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
 <script>
-const K='sk2_test',$=id=>document.getElementById(id);
+const K='sk2_tts',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
+
+const speak=txt=>{
+  if(!('speechSynthesis'in window))return;
+  window.speechSynthesis.cancel();
+  let u=new SpeechSynthesisUtterance(txt);
+  u.lang='ko-KR';u.rate=1.05;
+  window.speechSynthesis.speak(u);
+};
 
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();log(v+' 선택됨');};
   el.appendChild(b);
 });
-mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동'),$('dGrp'),v=>dng=v);
+mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
 mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>flr=v);
 
 const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,dng,flr,pmp,pit:$('pit').value,cnt:$('cnt').value,mrg:$('mrg').checked,lst}));}catch(e){}};
 const unsv=()=>{svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
-$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();log('펌프실 토글: '+pmp);};
+$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
 new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
 $('mrg').onchange=()=>{unsv();rnd();sv();};
 
 const add=fl=>Array.from(fl).forEach(f=>{
   let r=new FileReader();
-  r.onload=e=>{let im=new Image();im.onload=()=>{imgs.push(im);unsv();rnd();log('사진 추가됨 (총 '+imgs.length+'장)');};im.src=e.target.result;};
+  r.onload=e=>{let im=new Image();im.onload=()=>{imgs.push(im);unsv();rnd();log('사진 추가됨 ('+imgs.length+'장)');};im.src=e.target.result;};
   r.readAsDataURL(f);
 });
 $('alb').onchange=e=>{add(e.target.files);e.target.value='';};
@@ -159,14 +167,16 @@ $('sBtn').onclick=async()=>{
   fin(bs.length);
 };
 $('rBtn').onclick=()=>{
-  log('다음 버튼 클릭됨');
   if(imgs.length&&!svd&&!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
-  imgs=new Array();$('pit').value='';$('cnt').value='';unsv();uh();rnd();sv();log('다음 구역 초기화 완료');
+  imgs=new Array();$('pit').value='';$('cnt').value='';unsv();uh();rnd();sv();
+  let cur=new Array(dng,flr,pmp?'펌프실':'').filter(Boolean).join(', ');
+  let msg=cur?`현재 설정은 ${cur} 입니다.`:'현재 선택된 위치가 없습니다.';
+  speak(msg);log(msg);
 };
 window.onload=()=>{
   let r=localStorage.getItem(K);
   if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.dng){dng=o.dng;document.querySelectorAll('#dGrp .obtn').forEach(b=>{if(b.textContent===dng)b.classList.add('act');});}if(o.flr){flr=o.flr;document.querySelectorAll('#fGrp .obtn').forEach(b=>{if(b.textContent===flr)b.classList.add('act');});}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;if(o.lst){lst=o.lst;uh();}}catch(e){}}
-  log('정상 작동 준비 완료 (버튼 테스트 가능)');
+  log('정상 작동 준비 완료');
 };
 </script>
 </body>
