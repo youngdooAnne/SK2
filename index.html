@@ -240,17 +240,16 @@ $('cam').onchange=e=>{add(e.target.files);e.target.value='';};
 const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
   let l=new Array(dng,flr).filter(Boolean).join(' ');
-  let c=new Array(pmp?'펌프실':'',emp?'공실':'',$('cnt').value.trim()).filter(Boolean).join(' ');
+  let c=new Array($('cnt').value.trim(),pmp?'펌프실':'',emp?'공실':'').filter(Boolean).join(' ');
   let d=localDateStr();
   return{s,p,pr,l,c,d};
 };
 
 const makeFileName=idx=>{
   let{p,c}=inf();
-  let dShort=dng.endsWith('동')?dng.slice(0,-1):dng;
   let fShort=flrCode(flr);
   let cUnder=c.replace(/\s+/g,'_');
-  return new Array(dShort,fShort,p,cUnder,idx+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
+  return new Array(fShort,p,dng,cUnder,idx+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
 };
 
 const drw=(im,fileName)=>{
@@ -260,11 +259,14 @@ const drw=(im,fileName)=>{
   x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
   let{s,p,l,c:ct,d}=inf(),bw=350,bh=165,bx=18,by=H-bh-18;
   x.fillStyle='rgba(255,255,255,.9)';x.fillRect(bx,by,bw,bh);x.strokeStyle='#1e3a8a';x.lineWidth=3;x.strokeRect(bx,by,bw,bh);
-  x.fillStyle='#111';x.font='bold 16px sans-serif';x.fillText(s.slice(0,22),bx+12,by+25);
-  x.fillStyle='#1d4ed8';x.font='bold 18px sans-serif';x.fillText(`위치: ${new Array(l,p).filter(Boolean).join(' / ')||'-'}`,bx+12,by+55);
-  x.fillStyle='#111';x.font='16px sans-serif';x.fillText(`내용: ${ct||'-'}`,bx+12,by+85);
-  x.fillStyle='#555';x.font='15px sans-serif';x.fillText(`일자: ${d}`,bx+12,by+114);
-  x.fillStyle='#334155';x.font='12px sans-serif';x.fillText(`파일: ${fileName.slice(0,40)}`,bx+12,by+142);
+  x.fillStyle='#111';
+  let sFont=s.length>20?13.5:16;
+  x.font=`bold ${sFont}px sans-serif`;
+  x.fillText(s,bx+12,by+25,bw-24);
+  x.fillStyle='#1d4ed8';x.font='bold 18px sans-serif';x.fillText(`위치: ${new Array(l,p).filter(Boolean).join(' / ')||'-'}`,bx+12,by+55,bw-24);
+  x.fillStyle='#111';x.font='16px sans-serif';x.fillText(`내용: ${ct||'-'}`,bx+12,by+85,bw-24);
+  x.fillStyle='#555';x.font='15px sans-serif';x.fillText(`일자: ${d}`,bx+12,by+114,bw-24);
+  x.fillStyle='#334155';x.font='12px sans-serif';x.fillText(`파일: ${fileName}`,bx+12,by+142,bw-24);
   return c;
 };
 
@@ -326,19 +328,19 @@ const fin=async(n,folderLabel)=>{
   await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
   if(!svd)return;
   let ans=await listenOnce(5);
-  if(ans.includes('다음')&&svd)doNext(false);
+  if((ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd)doNext(false);
 };
 
 $('sBtn').onclick=async()=>{
   if(!imgs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
   stopActiveRec();
   let{p,l,c}=inf(),desc=new Array(l,p,c).filter(Boolean).join(', ')||'설정 없음';
-  $('sBtn').disabled=true;$('sBtn').textContent='🔊 설정 확인 중...';
+  $('sBtn').disabled=true;$('sBtn').textContent='🔊 "예"라고 말씀하세요...';
   await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
-  log('🎤 "예"라고 말씀하시거나 확인창을 누르세요');
+  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다');
   let voiceYes=false;
   let ans=await listenOnce(4);
-  if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응'))voiceYes=true;
+  if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
   if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n\n저장할까요?`)){
     $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
   }
@@ -354,11 +356,11 @@ $('sBtn').onclick=async()=>{
       let td=picked.name.toLowerCase().startsWith('download')?await picked.getDirectoryHandle('SK2',{create:true}):picked;
       if(sub)td=await td.getDirectoryHandle(sub,{create:true});
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
-      fin(bs.length,folderLabel);return;
+      await fin(bs.length,folderLabel);return;
     }catch(e){dirH=null;}
   }
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.n;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
-  fin(bs.length,'Download');
+  await fin(bs.length,'Download');
 };
 
 $('rBtn').onclick=()=>{
