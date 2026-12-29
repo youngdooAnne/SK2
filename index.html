@@ -15,6 +15,7 @@ h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
 .lbl{font-weight:700;font-size:.88rem;display:block;margin-bottom:4px}
 input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
 .frow{display:flex;gap:6px;align-items:center}
+.ym-in{width:95px !important;text-align:center;font-weight:700;background:#fffbeb;border-color:#f59e0b !important}
 .fmk{padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
 .mmini{padding:9px 11px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.95rem}
 .mmini.on{background:#dc2626}
@@ -53,15 +54,15 @@ input[type=file]{display:none}
 .fab-mic.on{background:#dc2626}
 </style>
 </head>
-
 <body>
 <div class="box">
   <h1>현장 사진 보드판 넣기</h1>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
   <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
   <div class="sec">
-    <span class="lbl">저장 폴더 지정 및 층별 일괄생성</span>
+    <span class="lbl">기준 연월 (고정유지) 및 층별 폴더</span>
     <div class="frow">
+      <input type="text" id="ymBase" class="ym-in" placeholder="26년12월" title="직접 바꾸기 전까지 기존 폴더 유지">
       <input type="text" id="subDir" placeholder="층수 선택 시 자동지정 또는 직접입력">
       <button type="button" class="fmk" id="mkDirsBtn">📁 층별폴더 생성</button>
     </div>
@@ -100,10 +101,27 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v10',$=id=>document.getElementById(id);
+const K='sk2_voice_v11',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null,nextGid=1;
+
+const idb=(mode,fn)=>new Promise((res,rej)=>{
+  const req=indexedDB.open('sk2_dir_db',1);
+  req.onupgradeneeded=e=>{
+    const db=e.target.result;
+    if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');
+  };
+  req.onsuccess=e=>{
+    const db=e.target.result;
+    const tx=db.transaction('kv',mode);
+    fn(tx.objectStore('kv'),res,rej);
+  };
+  req.onerror=()=>rej(req.error);
+});
+
+const saveDirHandle=h=>idb('readwrite',(st,res,rej)=>{const r=st.put(h,'sk2_handle');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
+const loadDirHandle=()=>idb('readonly',(st,res,rej)=>{const r=st.get('sk2_handle');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}).catch(()=>null);
 
 const localDateStr=()=>{
   let d=new Date();
@@ -113,9 +131,14 @@ const localDateStr=()=>{
   return `${yyyy}-${mm}-${dd}`;
 };
 
-const ymPrefix=()=>{
+const defaultYm=()=>{
   let d=new Date(),yy=String(d.getFullYear()).slice(-2),mm=String(d.getMonth()+1).padStart(2,'0');
   return `${yy}년${mm}월`;
+};
+
+const getYmPrefix=()=>{
+  let v=($('ymBase').value||'').trim().replace(/[\\/:*?"<>|]/g,'');
+  return v||defaultYm();
 };
 
 const flrCode=f=>({'지하 1층':'B1F','지하 2층':'B2F','지하 3층':'B3F','지하 4층':'B4F'}[f]||'');
@@ -147,19 +170,39 @@ const triggerDummyDownload=async(fileName,text)=>{
   URL.revokeObjectURL(url);
 };
 
-const openSK2Dir=async()=>{
-  if(!dirH){
-    dirH=await window.showDirectoryPicker({
-      mode:'readwrite',
-      startIn:'downloads'
-    });
+const openSK2Dir=async(forceNew=false)=>{
+  if(!forceNew&&!dirH){
+    const saved=await loadDirHandle();
+    if(saved)dirH=saved;
   }
+  if(!forceNew&&dirH){
+    try{
+      if(dirH.requestPermission){
+        if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
+          if((await dirH.requestPermission({mode:'readwrite'}))!=='granted'){
+            dirH=null;
+          }
+        }
+      }
+      if(dirH){
+        log(`연결된 폴더 = [${decodeName(dirH.name)}]`);
+        return dirH;
+      }
+    }catch(e){
+      dirH=null;
+    }
+  }
+  dirH=await window.showDirectoryPicker({
+    mode:'readwrite',
+    startIn:'downloads'
+  });
   if(dirH.requestPermission){
     if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
       await dirH.requestPermission({mode:'readwrite'});
     }
   }
-  log(`선택 폴더 = [${decodeName(dirH.name)}]`);
+  await saveDirHandle(dirH);
+  log(`새로 연결된 폴더 = [${decodeName(dirH.name)}]`);
   return dirH;
 };
 
@@ -235,13 +278,18 @@ const mk=(a,el,cb)=>a.forEach(v=>{
 
 mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
 mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>{
-  flr=v;let fc=flrCode(v);if(fc){$('subDir').value=`${ymPrefix()}_${fc}`;updPath();}
+  flr=v;let fc=flrCode(v);if(fc){$('subDir').value=`${getYmPrefix()}_${fc}`;updPath();}
 });
 
-const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,subDir:$('subDir').value,dng,flr,pmp,emp,pit:$('pit').value,cnt:$('cnt').value,lst}));}catch(e){}};
+const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,ymBase:$('ymBase').value,subDir:$('subDir').value,dng,flr,pmp,emp,pit:$('pit').value,cnt:$('cnt').value,lst}));}catch(e){}};
 const unsv=()=>{stopActiveRec();svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
+$('ymBase').oninput=()=>{
+  let fc=flrCode(flr);
+  if(fc)$('subDir').value=`${getYmPrefix()}_${fc}`;
+  updPath();sv();
+};
 $('subDir').oninput=()=>{updPath();sv();};
 $('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow('펌프실');log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
 $('emptyRm').onclick=()=>{emp=!emp;$('emptyRm').classList.toggle('act',emp);unsv();rnd();sv();speakNow('공실');log('공실: '+(emp?'켜짐':'꺼짐'));};
@@ -283,7 +331,7 @@ $('micBtn').onclick=async()=>{
   let dm=t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
   if(dm){dng=dm[0].replace(/\s+/g,'');selBtn('dGrp',dng);}
   let fm=t.match(/지하\s*([1-4])\s*층/);
-  if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${ymPrefix()}_${flrCode(flr)}`;updPath();}
+  if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${getYmPrefix()}_${flrCode(flr)}`;updPath();}
   let pm=t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
   if(pm){$('pit').value=koNumToDigit(pm[1]).replace(/번$/,'');}
   if(t.includes('펌프실')){pmp=true;$('pump').classList.add('act');}
@@ -473,7 +521,7 @@ const rnd=()=>{
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
-    let picked=await openSK2Dir();
+    let picked=await openSK2Dir(true);
     let pName=decodeName(picked.name);
     if(isFloorSubDir(pName)){
       dirH=null;
@@ -481,7 +529,7 @@ $('mkDirsBtn').onclick=async()=>{
       return;
     }
     let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
-    let ym=ymPrefix();
+    let ym=getYmPrefix();
     subHandles={};
     let doneList=[];
     for(let f of new Array('B1F','B2F','B3F','B4F')){
@@ -498,6 +546,7 @@ $('mkDirsBtn').onclick=async()=>{
       await triggerDummyDownload(dummyFileName,dummyText);
       doneList.push(`Download/SK2/${folderName}`);
     }
+    sv();
     alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
     log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
   }catch(e){
@@ -538,7 +587,7 @@ $('sBtn').onclick=async()=>{
   let picked=null;
   if('showDirectoryPicker'in window){
     try{
-      picked=await openSK2Dir();
+      picked=await openSK2Dir(false);
     }catch(e){
       dirH=null;subHandles={};
       $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
@@ -639,10 +688,28 @@ $('rBtn').onclick=()=>{
   });
 })();
 
-window.onload=()=>{
+window.onload=async()=>{
   let r=localStorage.getItem(K);
-  if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.subDir)$('subDir').value=o.subDir;if(o.dng){dng=o.dng;selBtn('dGrp',dng);}if(o.flr){flr=o.flr;selBtn('fGrp',flr);}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.emp){emp=true;$('emptyRm').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.lst){lst=o.lst;uh();}}catch(e){}}
-  updPath();log('정상 작동 준비 완료');
+  if(r){
+    try{
+      let o=JSON.parse(r);
+      if(o.site)$('site').value=o.site;
+      if(o.ymBase)$('ymBase').value=o.ymBase;
+      if(o.subDir)$('subDir').value=o.subDir;
+      if(o.dng){dng=o.dng;selBtn('dGrp',dng);}
+      if(o.flr){flr=o.flr;selBtn('fGrp',flr);}
+      if(o.pmp){pmp=true;$('pump').classList.add('act');}
+      if(o.emp){emp=true;$('emptyRm').classList.add('act');}
+      if(o.pit)$('pit').value=o.pit;
+      if(o.cnt)$('cnt').value=o.cnt;
+      if(o.lst){lst=o.lst;uh();}
+    }catch(e){}
+  }
+  if(!$('ymBase').value)$('ymBase').value=defaultYm();
+  const savedH=await loadDirHandle();
+  if(savedH)dirH=savedH;
+  updPath();
+  log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
 };
 </script>
 </body>
