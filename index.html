@@ -226,13 +226,13 @@ const getOrCreateDir=async(parentHandle,name)=>{
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.9;window.speechSynthesis.speak(u);},50);
+  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;window.speechSynthesis.speak(u);},50);
 };
 
 const speakAsync=txt=>new Promise(res=>{
   if(!('speechSynthesis'in window))return res();
   window.speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.9;
+  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;
   u.onend=()=>res();u.onerror=()=>res();
   window.speechSynthesis.speak(u);
   setTimeout(res,5500);
