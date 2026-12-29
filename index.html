@@ -113,8 +113,7 @@ const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:(pmp?'펌프실':'');
   let l=new Array(dng,flr,(pr&&pmp?'펌프실':'')).filter(Boolean).join(' '),c=$('cnt').value.trim(),d=new Date().toISOString().slice(0,10);
   return{s,p,pr,l,c,d};
-};
-const drw=im=>{
+};const drw=im=>{
   let c=document.createElement('canvas'),W=1200,H=900;c.width=W;c.height=H;let x=c.getContext('2d');
   let tr=W/H,ir=im.width/im.height,sx=0,sy=0,sw=im.width,sh=im.height;
   if(ir>tr){sw=im.height*tr;sx=(im.width-sw)/2;}else{sh=im.width/tr;sy=(im.height-sh)/2;}
@@ -158,7 +157,7 @@ $('sBtn').onclick=async()=>{
   let picked=null;
   if('showDirectoryPicker'in window){
     try{
-      if(!dirH)dirH=await window.showDirectoryPicker({id:'sk2-download-folder',mode:'readwrite',startIn:'downloads'});
+      if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
       picked=dirH;
     }catch(e){dirH=null;log('폴더선택 예외: '+e.name);if(e.name==='AbortError')return;}
   }
@@ -193,3 +192,4 @@ window.onload=()=>{
 </script>
 </body>
 </html>
+
