@@ -136,18 +136,23 @@ const fin=n=>{
   uh();rnd();sv();log(`저장 완료 (${n}장)`);
 };
 $('sBtn').onclick=async()=>{
-  log('저장 버튼 클릭됨');
-  let cs=bld();if(!cs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
-  let{s,p,l,c}=inf(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
-  let bs=await Promise.all(cs.map((v,i)=>new Promise(r=>v.toBlob(b=>r({n:nm(i),b}),'image/jpeg',.92))));
+  if(!imgs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
+  let picked=null;
   if('showDirectoryPicker'in window){
     try{
-      log('폴더 선택창 호출 중...');
       if(!dirH)dirH=await window.showDirectoryPicker({id:'sk2-download-folder',mode:'readwrite',startIn:'downloads'});
-      let td=dirH.name.toLowerCase().startsWith('download')?await dirH.getDirectoryHandle('SK2',{create:true}):dirH;
+      picked=dirH;
+    }catch(e){dirH=null;log('폴더선택 예외: '+e.name);if(e.name==='AbortError')return;}
+  }
+  log('이미지 변환 및 저장 중...');
+  let cs=bld(),{s,p,l,c}=inf(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
+  let bs=await Promise.all(cs.map((v,i)=>new Promise(r=>v.toBlob(b=>r({n:nm(i),b}),'image/jpeg',.92))));
+  if(picked){
+    try{
+      let td=picked.name.toLowerCase().startsWith('download')?await picked.getDirectoryHandle('SK2',{create:true}):picked;
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
       fin(bs.length);alert(`Download/SK2 폴더에 ${bs.length}장 저장 완료`);return;
-    }catch(e){dirH=null;log('폴더선택 예외: '+e.name);if(e.name==='AbortError')return;}
+    }catch(e){dirH=null;log('쓰기 오류: '+e.message);}
   }
   log('일반 다운로드 실행 중...');
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.n;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
