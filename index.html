@@ -6,7 +6,7 @@
 <title>현장 사진보드 - 루원시티2차</title>
 <style>
 *{box-sizing:border-box;font-family:sans-serif}
-body{margin:0;padding:12px 12px 90px;background:#f4f6f8}
+body{margin:0;padding:12px 12px 120px;background:#f4f6f8}
 .box{max-width:600px;margin:auto;background:#fff;padding:16px;border-radius:12px}
 h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
 .hbar{background:#1e293b;color:#fff;padding:9px;border-radius:8px;font-size:.86rem;margin-bottom:10px}
@@ -41,7 +41,7 @@ input[type=file]{display:none}
 .sbtn.done{background:#475569}
 .rbtn{padding:15px;background:#e2e8f0;border:none;border-radius:10px;font-weight:700}
 #diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700}
-.fab-mic{position:fixed;right:18px;bottom:20px;z-index:999;padding:15px 18px;background:#7c3aed;color:#fff;border:none;border-radius:50px;font-size:1rem;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+.fab-mic{position:fixed;right:18px;bottom:95px;z-index:999;padding:15px 18px;background:#7c3aed;color:#fff;border:none;border-radius:50px;font-size:1rem;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;touch-action:none;user-select:none}
 .fab-mic.on{background:#dc2626}
 </style>
 </head>
@@ -177,7 +177,9 @@ $('cntMic').onclick=async()=>{
   $('cnt').value=clean;unsv();rnd();sv();speakNow('내용 입력 완료');log(`내용 입력: ${clean}`);
 };
 
+let wasDragged=false;
 $('micBtn').onclick=async()=>{
+  if(wasDragged){wasDragged=false;return;}
   $('micBtn').classList.add('on');$('micBtn').textContent='🔴 듣는 중...';
   let t=await listenOnce(8);
   $('micBtn').classList.remove('on');$('micBtn').textContent='🎤 음성명령';
@@ -323,6 +325,29 @@ $('rBtn').onclick=()=>{
   }
   doNext(false);
 };
+(()=>{
+  const btn=$('micBtn');let sx=0,sy=0,bx=0,by=0;
+  const savedPos=localStorage.getItem('sk2_fab_pos');
+  if(savedPos){try{let p=JSON.parse(savedPos);btn.style.left=p.x+'px';btn.style.top=p.y+'px';btn.style.right='auto';btn.style.bottom='auto';}catch(e){}}
+  btn.addEventListener('pointerdown',e=>{
+    sx=e.clientX;sy=e.clientY;const r=btn.getBoundingClientRect();bx=r.left;by=r.top;wasDragged=false;
+    btn.setPointerCapture(e.pointerId);
+  });
+  btn.addEventListener('pointermove',e=>{
+    if(!btn.hasPointerCapture(e.pointerId))return;
+    let dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.abs(dx)>6||Math.abs(dy)>6)wasDragged=true;
+    if(wasDragged){
+      let nx=Math.max(8,Math.min(window.innerWidth-btn.offsetWidth-8,bx+dx));
+      let ny=Math.max(8,Math.min(window.innerHeight-btn.offsetHeight-8,by+dy));
+      btn.style.left=nx+'px';btn.style.top=ny+'px';btn.style.right='auto';btn.style.bottom='auto';
+    }
+  });
+  btn.addEventListener('pointerup',e=>{
+    if(btn.hasPointerCapture(e.pointerId))btn.releasePointerCapture(e.pointerId);
+    if(wasDragged)localStorage.setItem('sk2_fab_pos',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
+  });
+})();
 window.onload=()=>{
   let r=localStorage.getItem(K);
   if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.subDir)$('subDir').value=o.subDir;if(o.dng){dng=o.dng;selBtn('dGrp',dng);}if(o.flr){flr=o.flr;selBtn('fGrp',flr);}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.emp){emp=true;$('emptyRm').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;if(o.lst){lst=o.lst;uh();}}catch(e){}}
