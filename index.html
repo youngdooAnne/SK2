@@ -88,7 +88,7 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v6',$=id=>document.getElementById(id);
+const K='sk2_voice_v8',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null;
@@ -113,12 +113,31 @@ const updPath=()=>{
   $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
 };
 
-const isFloorSubDir=name=>/^\d{2}년\d{2}월_B[1-4]F$/i.test((name||'').trim());
+const decodeName=raw=>{
+  try{return decodeURIComponent(raw||'').trim();}catch(e){return(raw||'').trim();}
+};
+
+const isFloorSubDir=rawName=>{
+  const n=decodeName(rawName).toUpperCase();
+  return /B[1-4]F/.test(n);
+};
+
+const triggerDummyDownload=async(fileName,text)=>{
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  await new Promise(r=>setTimeout(r,450));
+  URL.revokeObjectURL(url);
+};
 
 const openSK2Dir=async()=>{
   if(!dirH){
     dirH=await window.showDirectoryPicker({
-      id:'sk2_base_dir',
       mode:'readwrite',
       startIn:'downloads'
     });
@@ -128,6 +147,7 @@ const openSK2Dir=async()=>{
       await dirH.requestPermission({mode:'readwrite'});
     }
   }
+  log(`선택 폴더 = [${decodeName(dirH.name)}]`);
   return dirH;
 };
 
@@ -334,29 +354,31 @@ $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
     let picked=await openSK2Dir();
-    if(isFloorSubDir(picked.name)){
+    let pName=decodeName(picked.name);
+    if(isFloorSubDir(pName)){
       dirH=null;
-      alert(`이미 하위 폴더(${picked.name})가 선택되었습니다.\n상위 [SK2] 폴더를 선택해 주세요.`);
+      alert(`현재 선택된 폴더가 하위 폴더(${pName})입니다.\n상위 [SK2] 폴더로 이동해서 [이 폴더 사용]을 눌러주세요.`);
       return;
     }
-    let base=picked.name.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+    let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
     let ym=ymPrefix();
     subHandles={};
     let doneList=[];
     for(let f of new Array('B1F','B2F','B3F','B4F')){
       let folderName=`${ym}_${f}`;
-      log(`순차 생성 및 권한 확인 중: ${folderName}...`);
-      let sh=await getOrCreateDir(base,folderName);
+      log(`순차 생성 및 권한 요청 중: Download/SK2/${folderName}`);
+      let sh=await getOrCreateDir(sk2Dir,folderName);
       subHandles[folderName]=sh;
-      let dummyName=`${folderName}_폴더확인.txt`;
-      let fh=await sh.getFileHandle(dummyName,{create:true});
+      let dummyFileName=`${folderName}_폴더생성확인.txt`;
+      let dummyText=`Download/SK2/${folderName} 폴더 생성 및 권한 승인 완료`;
+      let fh=await sh.getFileHandle(dummyFileName,{create:true});
       let w=await fh.createWritable();
-      await w.write(`${folderName} 디렉토리 생성 및 쓰기 권한 확인 완료`);
+      await w.write(dummyText);
       await w.close();
-      doneList.push(folderName);
-      await new Promise(r=>setTimeout(r,200));
+      await triggerDummyDownload(dummyFileName,dummyText);
+      doneList.push(`Download/SK2/${folderName}`);
     }
-    alert(`Download/SK2 폴더 아래에\n${doneList.join('\n')}\n4개 폴더 순차 생성 및 쓰기 권한 확인이 완료되었습니다!`);
+    alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
     log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
   }catch(e){
     dirH=null;subHandles={};
@@ -417,16 +439,17 @@ $('sBtn').onclick=async()=>{
   let sub=cleanDir(),folderLabel=sub?`Download/SK2/${sub}`:'Download/SK2';
   if(picked){
     try{
+      let pName=decodeName(picked.name);
       let td;
-      if(isFloorSubDir(picked.name)){
+      if(isFloorSubDir(pName)){
         td=picked;
       }else{
-        let base=picked.name.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+        let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
         if(sub){
-          td=subHandles[sub]||await getOrCreateDir(base,sub);
+          td=subHandles[sub]||await getOrCreateDir(sk2Dir,sub);
           subHandles[sub]=td;
         }else{
-          td=base;
+          td=sk2Dir;
         }
       }
       for(let it of bs){
