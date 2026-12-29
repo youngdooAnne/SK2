@@ -1,86 +1,86 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>현장 사진보드 - 루원시티2차</title>
-  <style>
-    *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif}
-    body{margin:0;padding:12px;background:#f4f6f8;color:#222}
-    .box{max-width:600px;margin:0 auto;background:#fff;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-    h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
-    .hbar{background:#1e293b;color:#f8fafc;padding:9px 12px;border-radius:8px;font-size:.86rem;margin-bottom:12px}
-    .tag{background:#38bdf8;color:#0f172a;font-weight:800;padding:2px 6px;border-radius:4px;font-size:.76rem;margin-right:6px}
-    .sec{margin-bottom:12px}
-    .lbl{font-weight:700;font-size:.88rem;margin-bottom:5px;display:block;color:#444}
-    input[type=text]{width:100%;padding:9px 11px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
-    .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-    .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
-    .obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;font-size:.92rem;cursor:pointer}
-    .obtn.act{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700}
-    .prow{display:flex;gap:8px;align-items:center}
-    .tbtn{padding:9px 12px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
-    .tbtn.act{background:#059669;color:#fff;border-color:#059669}
-    .chk{display:flex;align-items:center;gap:8px;background:#eff6ff;padding:10px;border-radius:8px;font-weight:600;color:#1e40af;font-size:.9rem}
-    .arow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-    .fbtn{display:flex;align-items:center;justify-content:center;padding:13px;background:#334155;color:#fff;border-radius:10px;font-weight:700;cursor:pointer}
-    .fbtn.cam{background:#0284c7}
-    input[type=file]{display:none}
-    #prev{margin-top:12px;display:flex;flex-direction:column;gap:10px}
-    .pitem{position:relative;border:3px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#000}
-    .pitem.saved{border-color:#16a34a}
-    .pitem img{width:100%;display:block}
-    .badge{position:absolute;top:8px;left:8px;background:#16a34a;color:#fff;font-weight:700;font-size:.82rem;padding:4px 9px;border-radius:6px}
-    .dbtn{position:absolute;top:8px;right:8px;background:rgba(220,38,38,.9);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;cursor:pointer}
-    .brow{display:grid;grid-template-columns:2.2fr 1fr;gap:8px;margin-top:16px}
-    .sbtn{padding:15px 8px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
-    .sbtn.done{background:#475569}
-    .rbtn{padding:15px 8px;background:#e2e8f0;color:#1e293b;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>현장 사진보드 - 루원시티2차</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif}
+body{margin:0;padding:12px;background:#f4f6f8;color:#222}
+.box{max-width:600px;margin:0 auto;background:#fff;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
+.hbar{background:#1e293b;color:#f8fafc;padding:9px 12px;border-radius:8px;font-size:.86rem;margin-bottom:12px}
+.tag{background:#38bdf8;color:#0f172a;font-weight:800;padding:2px 6px;border-radius:4px;font-size:.76rem;margin-right:6px}
+.sec{margin-bottom:12px}
+.lbl{font-weight:700;font-size:.88rem;margin-bottom:5px;display:block;color:#444}
+input[type=text]{width:100%;padding:9px 11px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;font-size:.92rem;cursor:pointer}
+.obtn.act{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700}
+.prow{display:flex;gap:8px;align-items:center}
+.tbtn{padding:9px 12px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tbtn.act{background:#059669;color:#fff;border-color:#059669}
+.chk{display:flex;align-items:center;gap:8px;background:#eff6ff;padding:10px;border-radius:8px;font-weight:600;color:#1e40af;font-size:.9rem}
+.arow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.fbtn{display:flex;align-items:center;justify-content:center;padding:13px;background:#334155;color:#fff;border-radius:10px;font-weight:700;cursor:pointer}
+.fbtn.cam{background:#0284c7}
+input[type=file]{display:none}
+#prev{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.pitem{position:relative;border:3px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#000}
+.pitem.saved{border-color:#16a34a}
+.pitem img{width:100%;display:block}
+.badge{position:absolute;top:8px;left:8px;background:#16a34a;color:#fff;font-weight:700;font-size:.82rem;padding:4px 9px;border-radius:6px}
+.dbtn{position:absolute;top:8px;right:8px;background:rgba(220,38,38,.9);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;cursor:pointer}
+.brow{display:grid;grid-template-columns:2.2fr 1fr;gap:8px;margin-top:16px}
+.sbtn{padding:15px 8px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
+.sbtn.done{background:#475569}
+.rbtn{padding:15px 8px;background:#e2e8f0;color:#1e293b;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
+</style>
 </head>
 <body>
 <div class="box">
-  <h1>현장 사진 보드판 넣기</h1>
-  <div class="hbar"><span class="tag">직전 완료</span><span id="lastTxt">아직 저장 내역 없음</span></div>
-  <div class="sec"><span class="lbl">현장명</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW 아파트"></div>
-  <div class="sec"><span class="lbl">위치 (동)</span><div class="g3" id="dGrp"></div></div>
-  <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
-  <div class="sec"><span class="lbl">피트 번호 / 구역</span>
-    <div class="prow"><b>PIT-</b><input type="text" id="pit" placeholder="번호 입력 (예: 01)"><button type="button" class="tbtn" id="pump">펌프실</button></div>
-  </div>
-  <div class="sec"><span class="lbl">내용</span><input type="text" id="cnt" placeholder="작업 내용을 입력하세요"></div>
-  <label class="chk"><input type="checkbox" id="mrg"> 2장씩 합치기 (옵션) 기본: 1장씩 개별 저장</label>
-  <div class="arow">
-    <label class="fbtn">🖼 앨범 선택<input type="file" id="alb" accept="image/*" multiple></label>
-    <label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
-  </div>
-  <div id="prev"></div>
-  <div class="brow">
-    <button type="button" class="sbtn" id="sBtn">💾 한 번에 저장하기</button>
-    <button type="button" class="rbtn" id="rBtn">➡ 다음</button>
-  </div>
+<h1>현장 사진 보드판 넣기</h1>
+<div class="hbar"><span class="tag">직전 완료</span><span id="lastTxt">아직 저장 내역 없음</span></div>
+<div class="sec"><span class="lbl">현장명</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW 아파트"></div>
+<div class="sec"><span class="lbl">위치 (동)</span><div class="g3" id="dGrp"></div></div>
+<div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
+<div class="sec"><span class="lbl">피트 번호 / 구역</span>
+<div class="prow"><b>PIT-</b><input type="text" id="pit" placeholder="번호 입력 (예: 01)"><button type="button" class="tbtn" id="pump">펌프실</button></div>
+</div>
+<div class="sec"><span class="lbl">내용</span><input type="text" id="cnt" placeholder="작업 내용을 입력하세요"></div>
+<label class="chk"><input type="checkbox" id="mrg"> 2장씩 합치기 (옵션) 기본: 1장씩 개별 저장</label>
+<div class="arow">
+<label class="fbtn">🖼 앨범 선택<input type="file" id="alb" accept="image/*" multiple></label>
+<label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
+</div>
+<div id="prev"></div>
+<div class="brow">
+<button type="button" class="sbtn" id="sBtn">💾 한 번에 저장하기</button>
+<button type="button" class="rbtn" id="rBtn">➡ 다음</button>
+</div>
 </div>
 <script>
 const KEY='sk2_v3',$=id=>document.getElementById(id);
-let dong='',flr='',pump=false,imgs=[],saved=false,dirH=null,last={txt:'아직 저장 내역 없음',pit:''};
+let dong='',flr='',pump=false,imgs=new Array(),saved=false,dirH=null,last={txt:'아직 저장 내역 없음',pit:''};
 
 const mkBtns=(arr,el,cb)=>arr.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsaved();render();saveSt();};
   el.appendChild(b);
 });
-mkBtns(['101동','102동','103동','104동','105동','106동','107동','108동','109동'],$('dGrp'),v=>dong=v);
-mkBtns(['지하 1층','지하 2층','지하 3층','지하 4층'],$('fGrp'),v=>flr=v);
+mkBtns(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동'),$('dGrp'),v=>dong=v);
+mkBtns(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>flr=v);
 
 function saveSt(){
   let st={site:$('site').value,dong,flr,pump,pit:$('pit').value,cnt:$('cnt').value,mrg:$('mrg').checked,saved,last,bTxt:$('sBtn').textContent};
-  try{localStorage.setItem(KEY,JSON.stringify({...st,imgs:imgs.map(i=>i.url)}));}catch(e){localStorage.setItem(KEY,JSON.stringify({...st,imgs:[]}));}
+  try{localStorage.setItem(KEY,JSON.stringify({...st,imgs:imgs.map(i=>i.url)}));}catch(e){localStorage.setItem(KEY,JSON.stringify({...st,imgs:new Array()}));}
 }
 function unsaved(){saved=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';}
 function updHist(){$('lastTxt').textContent=last.txt;$('pit').placeholder=last.pit?`직전 완료: ${last.pit} (새 번호 입력)`:'번호 입력 (예: 01)';}
 
 $('pump').onclick=()=>{pump=!pump;$('pump').classList.toggle('act',pump);unsaved();render();saveSt();};
-['site','pit','cnt'].forEach(id=>$(id).oninput=()=>{unsaved();render();saveSt();});
+new Array('site','pit','cnt').forEach(id=>$(id).oninput=()=>{unsaved();render();saveSt();});
 $('mrg').onchange=()=>{unsaved();render();saveSt();};
 
 function addFiles(fl){
@@ -102,7 +102,7 @@ $('cam').onchange=e=>{addFiles(e.target.files);e.target.value='';};
 
 function info(){
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:(pump?'펌프실':'');
-  let l=[dong,flr,(pr&&pump?'펌프실':'')].filter(Boolean).join(' '),c=$('cnt').value.trim(),d=new Date().toISOString().slice(0,10);
+  let l=new Array(dong,flr,(pr&&pump?'펌프실':'')).filter(Boolean).join(' '),c=$('cnt').value.trim(),d=new Date().toISOString().slice(0,10);
   return{s,p,pr,l,c,d};
 }
 function drawOne(im){
@@ -113,14 +113,14 @@ function drawOne(im){
   let{s,p,l,c:ct,d}=info(),bw=460,bh=230,bx=24,by=H-bh-24;
   x.fillStyle='rgba(255,255,255,.92)';x.fillRect(bx,by,bw,bh);x.strokeStyle='#1e3a8a';x.lineWidth=4;x.strokeRect(bx,by,bw,bh);
   x.fillStyle='#111';x.font='bold 22px sans-serif';x.fillText(s.slice(0,22),bx+16,by+38);
-  x.fillStyle='#1d4ed8';x.font='bold 24px sans-serif';x.fillText(`위치: ${[l,p].filter(Boolean).join(' / ')||'-'}`,bx+16,by+85);
+  x.fillStyle='#1d4ed8';x.font='bold 24px sans-serif';x.fillText(`위치: ${new Array(l,p).filter(Boolean).join(' / ')||'-'}`,bx+16,by+85);
   x.fillStyle='#111';x.font='22px sans-serif';x.fillText(`내용: ${ct||'-'}`,bx+16,by+135);
   x.fillStyle='#555';x.font='20px sans-serif';x.fillText(`일자: ${d}`,bx+16,by+185);
   return c;
 }
 function build(){
   let s=imgs.map(i=>drawOne(i.im));if(!$('mrg').checked)return s;
-  let m=[];
+  let m=new Array();
   for(let i=0;i<s.length;i+=2){
     if(i+1<s.length){let c=document.createElement('canvas');c.width=2420;c.height=900;let x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,2420,900);x.drawImage(s[i],0,0);x.drawImage(s[i+1],1220,0);m.push(c);}
     else m.push(s[i]);
@@ -141,27 +141,27 @@ function render(){
 function doneUI(cnt){
   let n=new Date(),t=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`,{p,pr,l}=info();
   saved=true;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${cnt}장)`;
-  last={txt:`${[l,p].filter(Boolean).join(' ')||'위치미지정'} (${cnt}장 · ${t})`,pit:pr||p};
+  last={txt:`${new Array(l,p).filter(Boolean).join(' ')||'위치미지정'} (${cnt}장 · ${t})`,pit:pr||p};
   updHist();render();saveSt();
 }
 $('sBtn').onclick=async()=>{
   let cs=build();if(!cs.length)return alert('사진을 먼저 추가해 주세요.');
-  let{s,p,l,c}=info(),nm=i=>[s,p,l,c,i+1].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
+  let{s,p,l,c}=info(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
   let bs=await Promise.all(cs.map((cv,i)=>new Promise(r=>cv.toBlob(b=>r({name:nm(i),b}),'image/jpeg',.92))));
   if('showDirectoryPicker'in window){
     try{
-      if(!dirH)dirH=await window.showDirectoryPicker({id:'sk2-dl',mode:'readwrite',startIn:'downloads'});
+      if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
       let td=dirH.name.toLowerCase().startsWith('download')?await dirH.getDirectoryHandle('SK2',{create:true}):dirH;
       for(let it of bs){let fh=await td.getFileHandle(it.name,{create:true}),w=await fh.createWritable();await w.write(it.b);await w.close();}
       doneUI(bs.length);alert(`Download/SK2 폴더에 ${bs.length}장 저장 완료`);return;
-    }catch(e){dirH=null;if(e.name==='AbortError')return;alert('폴더를 다시 선택해 주세요: '+e.message);return;}
+    }catch(e){dirH=null;if(e.name==='AbortError')return;}
   }
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.name;a.click();await new Promise(r=>setTimeout(r,350));}
   doneUI(bs.length);
 };
 $('rBtn').onclick=()=>{
   if(imgs.length&&!saved&&!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
-  imgs=[];$('pit').value='';$('cnt').value='';unsaved();updHist();render();saveSt();
+  imgs=new Array();$('pit').value='';$('cnt').value='';unsaved();updHist();render();saveSt();
 };
 window.onload=()=>{
   let raw=localStorage.getItem(KEY);if(!raw)return;
