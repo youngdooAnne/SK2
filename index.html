@@ -103,6 +103,7 @@
   let selectedFloor = "";
   let isPumpRoom = false;
   let rawImages = [];
+  let savedDirHandle = null;
 
   function setupButtonGroup(groupId, callback) {
     const btns = document.querySelectorAll(`#${groupId} .opt-btn`);
@@ -260,29 +261,51 @@
       return parts.join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
     };
 
-    const files = await Promise.all(canvases.map((canvas, idx) => {
+    const blobsWithNames = await Promise.all(canvases.map((canvas, idx) => {
       return new Promise(resolve => {
         canvas.toBlob(blob => {
-          resolve(new File([blob], makeName(idx), { type: 'image/jpeg' }));
+          resolve({ name: makeName(idx), blob });
         }, 'image/jpeg', 0.92);
       });
     }));
 
-    if (navigator.canShare && navigator.canShare({ files })) {
+    if ('showDirectoryPicker' in window) {
       try {
-        await navigator.share({ files, title: `${site}_${pit}` });
+        if (!savedDirHandle) {
+          savedDirHandle = await window.showDirectoryPicker({
+            id: 'sk2-download-folder',
+            mode: 'readwrite',
+            startIn: 'downloads'
+          });
+        }
+        
+        let targetDir = savedDirHandle;
+        if (savedDirHandle.name.toLowerCase() === 'download' || savedDirHandle.name.toLowerCase() === 'downloads') {
+          targetDir = await savedDirHandle.getDirectoryHandle('SK2', { create: true });
+        }
+
+        for (const item of blobsWithNames) {
+          const fileHandle = await targetDir.getFileHandle(item.name, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(item.blob);
+          await writable.close();
+        }
+        alert(`Download/SK2 폴더에 총 ${blobsWithNames.length}장의 사진이 저장되었습니다.`);
         return;
       } catch (err) {
+        savedDirHandle = null;
         if (err.name === 'AbortError') return;
       }
     }
 
-    for (const file of files) {
+    for (const item of blobsWithNames) {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(file);
-      a.download = file.name;
+      a.href = URL.createObjectURL(item.blob);
+      a.download = item.name;
+      document.body.appendChild(a);
       a.click();
-      await new Promise(r => setTimeout(r, 300));
+      document.body.removeChild(a);
+      await new Promise(r => setTimeout(r, 350));
     }
   });
 
