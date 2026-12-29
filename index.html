@@ -41,7 +41,7 @@ input[type=file]{display:none}
 .sbtn.done{background:#475569}
 .rbtn{padding:15px;background:#e2e8f0;border:none;border-radius:10px;font-weight:700}
 #diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700}
-.fab-mic{position:fixed;right:18px;bottom:95px;z-index:999;padding:15px 18px;background:#7c3aed;color:#fff;border:none;border-radius:50px;font-size:1rem;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;touch-action:none;user-select:none}
+.fab-mic{position:fixed;right:0;top:42%;z-index:999;width:36px;padding:14px 4px;background:#7c3aed;color:#fff;border:none;border-radius:14px 0 0 14px;font-size:.85rem;font-weight:700;line-height:1.25;text-align:center;box-shadow:-2px 4px 12px rgba(0,0,0,.28);cursor:pointer;touch-action:none;user-select:none;writing-mode:vertical-rl;text-orientation:upright}
 .fab-mic.on{background:#dc2626}
 </style>
 </head>
@@ -86,7 +86,7 @@ input[type=file]{display:none}
   </div>
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
-<button type="button" class="fab-mic" id="micBtn">🎤 음성명령</button>
+<button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
 const K='sk2_voice_v2',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
@@ -209,9 +209,9 @@ $('cntMic').onclick=async()=>{
 let wasDragged=false;
 $('micBtn').onclick=async()=>{
   if(wasDragged){wasDragged=false;return;}
-  $('micBtn').classList.add('on');$('micBtn').textContent='🔴 듣는 중...';
+  $('micBtn').classList.add('on');$('micBtn').textContent='🔴듣기';
   let t=await listenOnce(8);
-  $('micBtn').classList.remove('on');$('micBtn').textContent='🎤 음성명령';
+  $('micBtn').classList.remove('on');$('micBtn').textContent='🎤음성';
   if(!t){log('음성이 인식되지 않았습니다');return;}
   log('인식됨: '+t);
   let dm=t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
@@ -370,7 +370,7 @@ $('rBtn').onclick=()=>{
 
 (()=>{
   const btn=$('micBtn');let sx=0,sy=0,bx=0,by=0;
-  const savedPos=localStorage.getItem('sk2_fab_pos');
+  const savedPos=localStorage.getItem('sk2_fab_pos_v2');
   if(savedPos){try{let p=JSON.parse(savedPos);btn.style.left=p.x+'px';btn.style.top=p.y+'px';btn.style.right='auto';btn.style.bottom='auto';}catch(e){}}
   btn.addEventListener('pointerdown',e=>{
     sx=e.clientX;sy=e.clientY;const r=btn.getBoundingClientRect();bx=r.left;by=r.top;wasDragged=false;
@@ -381,14 +381,14 @@ $('rBtn').onclick=()=>{
     let dx=e.clientX-sx,dy=e.clientY-sy;
     if(Math.abs(dx)>6||Math.abs(dy)>6)wasDragged=true;
     if(wasDragged){
-      let nx=Math.max(8,Math.min(window.innerWidth-btn.offsetWidth-8,bx+dx));
-      let ny=Math.max(8,Math.min(window.innerHeight-btn.offsetHeight-8,by+dy));
+      let nx=Math.max(0,Math.min(window.innerWidth-btn.offsetWidth,bx+dx));
+      let ny=Math.max(0,Math.min(window.innerHeight-btn.offsetHeight,by+dy));
       btn.style.left=nx+'px';btn.style.top=ny+'px';btn.style.right='auto';btn.style.bottom='auto';
     }
   });
   btn.addEventListener('pointerup',e=>{
     if(btn.hasPointerCapture(e.pointerId))btn.releasePointerCapture(e.pointerId);
-    if(wasDragged)localStorage.setItem('sk2_fab_pos',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
+    if(wasDragged)localStorage.setItem('sk2_fab_pos_v2',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
   });
 })();
 
