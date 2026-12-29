@@ -88,9 +88,9 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v5',$=id=>document.getElementById(id);
+const K='sk2_voice_v6',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
-let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
+let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null;
 
 const localDateStr=()=>{
@@ -113,22 +113,39 @@ const updPath=()=>{
   $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
 };
 
+const isFloorSubDir=name=>/^\d{2}년\d{2}월_B[1-4]F$/i.test((name||'').trim());
+
 const openSK2Dir=async()=>{
-  if(dirH)return dirH;
-  dirH=await window.showDirectoryPicker({
-    id:'sk2_base_dir',
-    mode:'readwrite',
-    startIn:'downloads'
-  });
+  if(!dirH){
+    dirH=await window.showDirectoryPicker({
+      id:'sk2_base_dir',
+      mode:'readwrite',
+      startIn:'downloads'
+    });
+  }
+  if(dirH.requestPermission){
+    if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
+      await dirH.requestPermission({mode:'readwrite'});
+    }
+  }
   return dirH;
 };
 
 const getOrCreateDir=async(parentHandle,name)=>{
+  let h;
   try{
-    return await parentHandle.getDirectoryHandle(name,{create:false});
+    h=await parentHandle.getDirectoryHandle(name,{create:false});
   }catch(e){
-    return await parentHandle.getDirectoryHandle(name,{create:true});
+    h=await parentHandle.getDirectoryHandle(name,{create:true});
   }
+  if(h&&h.requestPermission){
+    try{
+      if((await h.queryPermission({mode:'readwrite'}))!=='granted'){
+        await h.requestPermission({mode:'readwrite'});
+      }
+    }catch(e){}
+  }
+  return h;
 };
 
 const speakNow=txt=>{
@@ -317,22 +334,32 @@ $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
     let picked=await openSK2Dir();
-    let base=picked.name.toLowerCase()==='download'?await getOrCreateDir(picked,'SK2'):picked;
-    let ym=ymPrefix();
-    let created=[];
-    for(let f of new Array('B1F','B2F','B3F','B4F')){
-      let fn=`${ym}_${f}`;
-      let sh=await getOrCreateDir(base,fn);
-      let marker=await sh.getFileHandle('폴더확인.txt',{create:true});
-      let w=await marker.createWritable();
-      await w.write(`${fn} 폴더 생성됨`);
-      await w.close();
-      created.push(fn);
+    if(isFloorSubDir(picked.name)){
+      dirH=null;
+      alert(`이미 하위 폴더(${picked.name})가 선택되었습니다.\n상위 [SK2] 폴더를 선택해 주세요.`);
+      return;
     }
-    alert(`[${base.name}] 폴더 안에\n${created.join(', ')}\n4개 폴더가 실제 생성되었습니다!`);
-    log(`${base.name} 층별 폴더 4개 생성 완료`);
+    let base=picked.name.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+    let ym=ymPrefix();
+    subHandles={};
+    let doneList=[];
+    for(let f of new Array('B1F','B2F','B3F','B4F')){
+      let folderName=`${ym}_${f}`;
+      log(`순차 생성 및 권한 확인 중: ${folderName}...`);
+      let sh=await getOrCreateDir(base,folderName);
+      subHandles[folderName]=sh;
+      let dummyName=`${folderName}_폴더확인.txt`;
+      let fh=await sh.getFileHandle(dummyName,{create:true});
+      let w=await fh.createWritable();
+      await w.write(`${folderName} 디렉토리 생성 및 쓰기 권한 확인 완료`);
+      await w.close();
+      doneList.push(folderName);
+      await new Promise(r=>setTimeout(r,200));
+    }
+    alert(`Download/SK2 폴더 아래에\n${doneList.join('\n')}\n4개 폴더 순차 생성 및 쓰기 권한 확인이 완료되었습니다!`);
+    log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
   }catch(e){
-    dirH=null;
+    dirH=null;subHandles={};
     if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);
   }
 };
@@ -380,7 +407,7 @@ $('sBtn').onclick=async()=>{
     try{
       picked=await openSK2Dir();
     }catch(e){
-      dirH=null;
+      dirH=null;subHandles={};
       $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
       if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
       return;
@@ -390,8 +417,18 @@ $('sBtn').onclick=async()=>{
   let sub=cleanDir(),folderLabel=sub?`Download/SK2/${sub}`:'Download/SK2';
   if(picked){
     try{
-      let base=picked.name.toLowerCase()==='download'?await getOrCreateDir(picked,'SK2'):picked;
-      let td=sub?await getOrCreateDir(base,sub):base;
+      let td;
+      if(isFloorSubDir(picked.name)){
+        td=picked;
+      }else{
+        let base=picked.name.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+        if(sub){
+          td=subHandles[sub]||await getOrCreateDir(base,sub);
+          subHandles[sub]=td;
+        }else{
+          td=base;
+        }
+      }
       for(let it of bs){
         let f=await td.getFileHandle(it.n,{create:true});
         let w=await f.createWritable();
