@@ -145,18 +145,27 @@ function doneUI(cnt){
   updHist();render();saveSt();
 }
 $('sBtn').onclick=async()=>{
-  let cs=build();if(!cs.length)return alert('사진을 먼저 추가해 주세요.');
-  let{s,p,l,c}=info(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
-  let bs=await Promise.all(cs.map((cv,i)=>new Promise(r=>cv.toBlob(b=>r({name:nm(i),b}),'image/jpeg',.92))));
+  if(!imgs.length)return alert('사진을 먼저 추가해 주세요.');
+  let pickedDir=null;
   if('showDirectoryPicker'in window){
     try{
       if(!dirH)dirH=await window.showDirectoryPicker({mode:'readwrite'});
-      let td=dirH.name.toLowerCase().startsWith('download')?await dirH.getDirectoryHandle('SK2',{create:true}):dirH;
+      pickedDir=dirH;
+    }catch(e){
+      dirH=null;
+      if(e.name==='AbortError')return;
+    }
+  }
+  let cs=build(),{s,p,l,c}=info(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
+  let bs=await Promise.all(cs.map((cv,i)=>new Promise(r=>cv.toBlob(b=>r({name:nm(i),b}),'image/jpeg',.92))));
+  if(pickedDir){
+    try{
+      let td=pickedDir.name.toLowerCase().startsWith('download')?await pickedDir.getDirectoryHandle('SK2',{create:true}):pickedDir;
       for(let it of bs){let fh=await td.getFileHandle(it.name,{create:true}),w=await fh.createWritable();await w.write(it.b);await w.close();}
       doneUI(bs.length);alert(`Download/SK2 폴더에 ${bs.length}장 저장 완료`);return;
-    }catch(e){dirH=null;if(e.name==='AbortError')return;}
+    }catch(e){dirH=null;}
   }
-  for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.name;a.click();await new Promise(r=>setTimeout(r,350));}
+  for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.name;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
   doneUI(bs.length);
 };
 $('rBtn').onclick=()=>{
