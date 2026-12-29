@@ -73,7 +73,7 @@ input[type=file]{display:none}
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
 <script>
-const K='sk2_dir_v4',$=id=>document.getElementById(id);
+const K='sk2_dir_v5',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
 
@@ -85,8 +85,10 @@ const updPath=()=>{
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1.1;
-  window.speechSynthesis.speak(u);
+  setTimeout(()=>{
+    let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1.05;
+    window.speechSynthesis.speak(u);
+  },60);
 };
 const speakAsync=txt=>new Promise(resolve=>{
   if(!('speechSynthesis'in window))return resolve();
@@ -98,7 +100,7 @@ const speakAsync=txt=>new Promise(resolve=>{
 });
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
-  b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v+' 선택됨');};
+  b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v+' 선택');log(v+' 선택됨');};
   el.appendChild(b);
 });
 mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
@@ -109,8 +111,8 @@ const unsv=()=>{svd=false;$('sBtn').classList.remove('done');$('sBtn').textConte
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
 $('subDir').oninput=()=>{updPath();sv();};
-$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow(pmp?'펌프실':'펌프실 해제');log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
-$('emptyRm').onclick=()=>{emp=!emp;$('emptyRm').classList.toggle('act',emp);unsv();rnd();sv();speakNow(emp?'공실':'공실 해제');log('공실: '+(emp?'켜짐':'꺼짐'));};
+$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow(pmp?'펌프실 선택':'펌프실 해제');log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
+$('emptyRm').onclick=()=>{emp=!emp;$('emptyRm').classList.toggle('act',emp);unsv();rnd();sv();speakNow(emp?'공실 선택':'공실 해제');log('공실: '+(emp?'켜짐':'꺼짐'));};
 new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
 $('mrg').onchange=()=>{unsv();rnd();sv();};
 
