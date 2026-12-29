@@ -98,14 +98,12 @@
     <button type="button" class="reset-btn" id="resetBtn">➡ 다음</button>
   </div>
 </div>
-
 <script>
   let selectedDong = "";
   let selectedFloor = "";
   let isPumpRoom = false;
-  let rawImages = []; // 업로드된 원본 이미지 객체들
+  let rawImages = [];
 
-  // 버튼 선택 이벤트 (동, 층수)
   function setupButtonGroup(groupId, callback) {
     const btns = document.querySelectorAll(`#${groupId} .opt-btn`);
     btns.forEach(btn => {
@@ -120,7 +118,6 @@
   setupButtonGroup('dongGroup', val => selectedDong = val);
   setupButtonGroup('floorGroup', val => selectedFloor = val);
 
-  // 펌프실 토글 & 입력창 실시간 반영
   const pumpBtn = document.getElementById('pumpBtn');
   pumpBtn.addEventListener('click', () => {
     isPumpRoom = !isPumpRoom;
@@ -133,13 +130,11 @@
   });
   document.getElementById('mergeCheck').addEventListener('change', renderPreviews);
 
-  // 피트 번호 입력창 터치 시 기존 내용 바로 비우기
   document.getElementById('pitInput').addEventListener('focus', function() {
     this.value = '';
     renderPreviews();
   });
 
-  // 사진 추가 처리
   function handleFiles(files) {
     Array.from(files).forEach(file => {
       const reader = new FileReader();
@@ -157,7 +152,6 @@
   document.getElementById('albumInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
   document.getElementById('camInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
 
-  // 현재 입력된 정보 텍스트 반환
   function getBoardInfo() {
     const site = document.getElementById('siteName').value.trim();
     const pitRaw = document.getElementById('pitInput').value.trim();
@@ -168,14 +162,12 @@
     return { site, pit, loc, content, today };
   }
 
-  // 캔버스에 4:3 비율 사진 + 보드판 그리기
   function drawSingleBoard(img) {
     const canvas = document.createElement('canvas');
-    const W = 1200, H = 900; // 4:3 고화질
+    const W = 1200, H = 900;
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 이미지 4:3 꽉 차게 자르기 (Center Crop)
     const targetRatio = W / H;
     const imgRatio = img.width / img.height;
     let sx = 0, sy = 0, sw = img.width, sh = img.height;
@@ -188,7 +180,6 @@
     }
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
 
-    // 좌측 하단 보드판 그리기
     const { site, pit, loc, content, today } = getBoardInfo();
     const bw = 460, bh = 230, bx = 24, by = H - bh - 24;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
@@ -213,7 +204,6 @@
     return canvas;
   }
 
-  // 최종 결과물 캔버스 배열 생성 (1장씩 또는 2장씩 합치기)
   function buildFinalCanvases() {
     const isMerge = document.getElementById('mergeCheck').checked;
     const singles = rawImages.map(img => drawSingleBoard(img));
@@ -237,7 +227,6 @@
     return mergedList;
   }
 
-  // 화면 미리보기 갱신
   function renderPreviews() {
     const area = document.getElementById('previewArea');
     area.innerHTML = '';
@@ -261,13 +250,11 @@
     });
   }
 
-  // ★ 핵심 기능: 현장명 -> 피트번호 순 파일명 + 스마트폰 한 번에 갤러리 저장 ★
   document.getElementById('saveBtn').addEventListener('click', async () => {
     const canvases = buildFinalCanvases();
     if (canvases.length === 0) return alert('촬영하거나 앨범에서 사진을 먼저 추가해 주세요.');
 
     const { site, pit, loc, content } = getBoardInfo();
-    // 파일명 조합: 현장명 -> 피트번호 -> 나머지(위치, 내용, 번호)
     const makeName = (idx) => {
       const parts = [site, pit, loc, content, `${idx + 1}`].filter(Boolean);
       return parts.join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
@@ -281,7 +268,6 @@
       });
     }));
 
-    // 방법 1: 스마트폰 공유 창(Web Share API)으로 한 번에 갤러리 저장
     if (navigator.canShare && navigator.canShare({ files })) {
       try {
         await navigator.share({ files, title: `${site}_${pit}` });
@@ -291,7 +277,6 @@
       }
     }
 
-    // PC 환경 예외 처리: 순차 자동 다운로드
     for (const file of files) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(file);
@@ -301,7 +286,6 @@
     }
   });
 
-  // 다음(초기화) 버튼: 사진과 피트/내용만 비우고 현장명·동·층수는 유지해 연속 작업 편리하게 함
   document.getElementById('resetBtn').addEventListener('click', () => {
     rawImages = [];
     document.getElementById('pitInput').value = '';
@@ -311,4 +295,3 @@
 </script>
 </body>
 </html>
-
