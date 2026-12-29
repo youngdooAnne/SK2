@@ -53,6 +53,7 @@ input[type=file]{display:none}
 .fab-mic.on{background:#dc2626}
 </style>
 </head>
+
 <body>
 <div class="box">
   <h1>현장 사진 보드판 넣기</h1>
@@ -99,7 +100,7 @@ input[type=file]{display:none}
 </div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
 <script>
-const K='sk2_voice_v9',$=id=>document.getElementById(id);
+const K='sk2_voice_v10',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
 let activeRec=null,nextGid=1;
@@ -534,16 +535,6 @@ $('sBtn').onclick=async()=>{
   if(!groups.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
   stopActiveRec();
   sortGroups();
-  let{p,l,c}=inf(),desc=new Array(l,p,c).filter(Boolean).join(', ')||'설정 없음';
-  $('sBtn').disabled=true;$('sBtn').textContent='🔊 "예"라고 말씀하세요...';
-  await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
-  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다');
-  let voiceYes=false;
-  let ans=await listenOnce(4);
-  if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
-  if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (단독 우선 → 합침 적은순)\n\n저장할까요?`)){
-    $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
-  }
   let picked=null;
   if('showDirectoryPicker'in window){
     try{
@@ -554,6 +545,16 @@ $('sBtn').onclick=async()=>{
       if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
       return;
     }
+  }
+  let{p,l,c}=inf(),desc=new Array(l,p,c).filter(Boolean).join(', ')||'설정 없음';
+  $('sBtn').disabled=true;$('sBtn').textContent='🔊 "예"라고 말씀하세요...';
+  await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
+  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다');
+  let voiceYes=false;
+  let ans=await listenOnce(4);
+  if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
+  if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (단독 우선 → 합침 적은순)\n\n저장할까요?`)){
+    $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
   }
   let bs=[];
   for(let i=0;i<groups.length;i++){
