@@ -268,15 +268,24 @@ $('mkDirsBtn').onclick=async()=>{
     log(`${ym} 층별 폴더 생성 완료`);
   }catch(e){dirH=null;if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);}
 };
+const doNext=(silent=false)=>{
+  imgs=new Array();$('pit').value='';$('cnt').value='';
+  pmp=false;$('pump').classList.remove('act');emp=false;$('emptyRm').classList.remove('act');
+  unsv();uh();rnd();sv();
+  if(!silent){
+    let cur=new Array(dng,flr).filter(Boolean).join(', ');
+    let msg=cur?`다음 위치는 ${cur} 입니다.`:'선택된 위치가 없습니다.';
+    speakNow(msg);log(msg);
+  }
+};
 const fin=async(n,folderLabel)=>{
   let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l,c}=inf();
   svd=true;$('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}장)`;
   lst={txt:`[${folderLabel}] ${new Array(l,p,c).filter(Boolean).join(' ')||'위치미지정'} (${n}장 · ${t})`,pit:pr||p};
   uh();rnd();sv();
-  log('저장 완료! 5초간 "다음" 음성 대기 중...');
+  log(`${folderLabel} 저장 완료! "다음" 말씀하시면 넘어갑니다`);
   let ans=await listenOnce(5);
-  if(ans.includes('다음'))$('rBtn').click();
-  else log(`${folderLabel} 저장 완료 (${n}장)`);
+  if(ans.includes('다음')&&svd)doNext(false);
 };
 $('sBtn').onclick=async()=>{
   if(!imgs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
@@ -309,13 +318,10 @@ $('sBtn').onclick=async()=>{
   fin(bs.length,'Download');
 };
 $('rBtn').onclick=()=>{
-  if(imgs.length&&!svd&&!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
-  imgs=new Array();$('pit').value='';$('cnt').value='';
-  pmp=false;$('pump').classList.remove('act');emp=false;$('emptyRm').classList.remove('act');
-  unsv();uh();rnd();sv();
-  let cur=new Array(dng,flr).filter(Boolean).join(', ');
-  let msg=cur?`다음 위치는 ${cur} 입니다.`:'선택된 위치가 없습니다.';
-  speakNow(msg);log(msg);
+  if(imgs.length>0&&!svd){
+    if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
+  }
+  doNext(false);
 };
 window.onload=()=>{
   let r=localStorage.getItem(K);
