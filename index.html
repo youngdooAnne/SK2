@@ -6,10 +6,12 @@
   <title>현장 사진보드 - 루원시티2차</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; }
-    body { margin: 0; padding: 16px; background: #f4f6f8; color: #222; }
-    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-    h1 { font-size: 1.3rem; margin: 0 0 16px; text-align: center; color: #1a365d; }
-    .section { margin-bottom: 16px; }
+    body { margin: 0; padding: 14px; background: #f4f6f8; color: #222; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h1 { font-size: 1.25rem; margin: 0 0 12px; text-align: center; color: #1a365d; }
+    .history-bar { background: #1e293b; color: #f8fafc; padding: 10px 12px; border-radius: 8px; font-size: 0.88rem; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .history-bar span.tag { background: #38bdf8; color: #0f172a; font-weight: 800; padding: 2px 6px; border-radius: 4px; font-size: 0.78rem; margin-right: 6px; }
+    .section { margin-bottom: 14px; }
     .label { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; display: block; color: #444; }
     input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
     .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -20,23 +22,30 @@
     .pit-prefix { font-weight: 700; font-size: 1.1rem; }
     .toggle-btn { padding: 10px 14px; border: 1px solid #d0d7de; background: #f8fafc; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .toggle-btn.active { background: #059669; color: #fff; border-color: #059669; }
-    .checkbox-row { display: flex; align-items: center; gap: 8px; background: #eff6ff; padding: 12px; border-radius: 8px; font-weight: 600; color: #1e40af; cursor: pointer; }
-    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; background: #eff6ff; padding: 12px; border-radius: 8px; font-weight: 600; color: #1e40af; cursor: pointer; font-size: 0.92rem; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .file-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px; background: #334155; color: #fff; border-radius: 10px; font-weight: 700; cursor: pointer; text-align: center; }
     .file-btn.cam { background: #0284c7; }
     input[type="file"] { display: none; }
-    #previewArea { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .preview-item { position: relative; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; background: #000; }
+    #previewArea { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .preview-item { position: relative; border: 3px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #000; }
+    .preview-item.saved { border-color: #16a34a; }
     .preview-item img { width: 100%; display: block; }
+    .saved-badge { position: absolute; top: 8px; left: 8px; background: #16a34a; color: #fff; font-weight: 700; font-size: 0.85rem; padding: 5px 10px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
     .del-btn { position: absolute; top: 8px; right: 8px; background: rgba(220,38,38,0.9); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-weight: 700; cursor: pointer; }
-    .bottom-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 20px; }
-    .save-btn { padding: 16px; background: #16a34a; color: #fff; border: none; border-radius: 10px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
-    .reset-btn { padding: 16px; background: #e2e8f0; color: #334155; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .bottom-row { display: grid; grid-template-columns: 2.2fr 1fr; gap: 10px; margin-top: 18px; }
+    .save-btn { padding: 16px 8px; background: #16a34a; color: #fff; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+    .save-btn.done { background: #475569; }
+    .reset-btn { padding: 16px 8px; background: #e2e8f0; color: #1e293b; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; }
   </style>
 </head>
 <body>
 <div class="container">
   <h1>현장 사진 보드판 넣기</h1>
+
+  <div class="history-bar" id="historyBar">
+    <div><span class="tag">직전 완료</span><span id="lastSavedText">아직 저장 내역 없음</span></div>
+  </div>
 
   <div class="section">
     <span class="label">현장명</span>
@@ -99,11 +108,59 @@
   </div>
 </div>
 <script>
+  const STORAGE_KEY = 'sk2_board_state_v1';
   let selectedDong = "";
   let selectedFloor = "";
   let isPumpRoom = false;
   let rawImages = [];
+  let isCurrentSaved = false;
+  let lastSavedInfo = { text: "아직 저장 내역 없음", pit: "" };
   let savedDirHandle = null;
+
+  function saveStateToStorage() {
+    try {
+      const state = {
+        siteName: document.getElementById('siteName').value,
+        selectedDong,
+        selectedFloor,
+        isPumpRoom,
+        pitInput: document.getElementById('pitInput').value,
+        contentInput: document.getElementById('contentInput').value,
+        mergeCheck: document.getElementById('mergeCheck').checked,
+        isCurrentSaved,
+        lastSavedInfo,
+        saveBtnText: document.getElementById('saveBtn').textContent,
+        images: rawImages.map(item => item.dataUrl)
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      const lightState = {
+        siteName: document.getElementById('siteName').value,
+        selectedDong,
+        selectedFloor,
+        isPumpRoom,
+        pitInput: document.getElementById('pitInput').value,
+        contentInput: document.getElementById('contentInput').value,
+        mergeCheck: document.getElementById('mergeCheck').checked,
+        lastSavedInfo,
+        images: []
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
+    }
+  }
+
+  function markUnsaved() {
+    isCurrentSaved = false;
+    const btn = document.getElementById('saveBtn');
+    btn.classList.remove('done');
+    btn.textContent = '💾 한 번에 저장하기';
+  }
+
+  function updateHistoryUI() {
+    document.getElementById('lastSavedText').textContent = lastSavedInfo.text;
+    const pitEl = document.getElementById('pitInput');
+    pitEl.placeholder = lastSavedInfo.pit ? `직전 완료: ${lastSavedInfo.pit} (새 번호 입력)` : '번호 입력 (예: 01)';
+  }
 
   function setupButtonGroup(groupId, callback) {
     const btns = document.querySelectorAll(`#${groupId} .opt-btn`);
@@ -112,7 +169,9 @@
         btns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         callback(btn.textContent);
+        markUnsaved();
         renderPreviews();
+        saveStateToStorage();
       });
     });
   }
@@ -123,29 +182,55 @@
   pumpBtn.addEventListener('click', () => {
     isPumpRoom = !isPumpRoom;
     pumpBtn.classList.toggle('active', isPumpRoom);
+    markUnsaved();
     renderPreviews();
+    saveStateToStorage();
   });
 
   ['siteName', 'pitInput', 'contentInput'].forEach(id => {
-    document.getElementById(id).addEventListener('input', renderPreviews);
+    document.getElementById(id).addEventListener('input', () => {
+      markUnsaved();
+      renderPreviews();
+      saveStateToStorage();
+    });
   });
-  document.getElementById('mergeCheck').addEventListener('change', renderPreviews);
 
-  document.getElementById('pitInput').addEventListener('focus', function() {
-    this.value = '';
+  document.getElementById('mergeCheck').addEventListener('change', () => {
+    markUnsaved();
     renderPreviews();
+    saveStateToStorage();
   });
+
+  function compressDataUrl(dataUrl, callback) {
+    const tempImg = new Image();
+    tempImg.onload = () => {
+      const maxW = 1400;
+      let w = tempImg.width, h = tempImg.height;
+      if (w > maxW) {
+        h = Math.round(h * (maxW / w));
+        w = maxW;
+      }
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(tempImg, 0, 0, w, h);
+      const resizedUrl = c.toDataURL('image/jpeg', 0.85);
+      const finalImg = new Image();
+      finalImg.onload = () => callback({ dataUrl: resizedUrl, img: finalImg });
+      finalImg.src = resizedUrl;
+    };
+    tempImg.src = dataUrl;
+  }
 
   function handleFiles(files) {
     Array.from(files).forEach(file => {
       const reader = new FileReader();
       reader.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          rawImages.push(img);
+        compressDataUrl(e.target.result, item => {
+          rawImages.push(item);
+          markUnsaved();
           renderPreviews();
-        };
-        img.src = e.target.result;
+          saveStateToStorage();
+        });
       };
       reader.readAsDataURL(file);
     });
@@ -160,9 +245,8 @@
     const loc = [selectedDong, selectedFloor, (pitRaw && isPumpRoom ? '펌프실' : '')].filter(Boolean).join(' ');
     const content = document.getElementById('contentInput').value.trim();
     const today = new Date().toISOString().slice(0, 10);
-    return { site, pit, loc, content, today };
+    return { site, pit, pitRaw, loc, content, today };
   }
-
   function drawSingleBoard(img) {
     const canvas = document.createElement('canvas');
     const W = 1200, H = 900;
@@ -207,7 +291,7 @@
 
   function buildFinalCanvases() {
     const isMerge = document.getElementById('mergeCheck').checked;
-    const singles = rawImages.map(img => drawSingleBoard(img));
+    const singles = rawImages.map(item => drawSingleBoard(item.img));
     if (!isMerge) return singles;
 
     const mergedList = [];
@@ -234,21 +318,52 @@
     const canvases = buildFinalCanvases();
     canvases.forEach((canvas, idx) => {
       const div = document.createElement('div');
-      div.className = 'preview-item';
+      div.className = 'preview-item' + (isCurrentSaved ? ' saved' : '');
       const img = document.createElement('img');
       img.src = canvas.toDataURL('image/jpeg', 0.85);
+
+      if (isCurrentSaved) {
+        const badge = document.createElement('span');
+        badge.className = 'saved-badge';
+        badge.textContent = '✔ 저장됨';
+        div.appendChild(badge);
+      }
+
       const del = document.createElement('button');
       del.className = 'del-btn';
       del.textContent = '삭제';
       del.onclick = () => {
         const isMerge = document.getElementById('mergeCheck').checked;
         rawImages.splice(isMerge ? idx * 2 : idx, isMerge ? 2 : 1);
+        markUnsaved();
         renderPreviews();
+        saveStateToStorage();
       };
       div.appendChild(img);
       div.appendChild(del);
       area.appendChild(div);
     });
+  }
+
+  function completeSaveUI(count) {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const { pit, pitRaw, loc } = getBoardInfo();
+
+    isCurrentSaved = true;
+    const btn = document.getElementById('saveBtn');
+    btn.classList.add('done');
+    btn.textContent = `✅ 저장 완료 (${hh}:${mm} / ${count}장)`;
+
+    const summary = [loc, pit].filter(Boolean).join(' ') || '위치미지정';
+    lastSavedInfo = {
+      text: `${summary} (${count}장 · ${hh}:${mm})`,
+      pit: pitRaw || pit
+    };
+    updateHistoryUI();
+    renderPreviews();
+    saveStateToStorage();
   }
 
   document.getElementById('saveBtn').addEventListener('click', async () => {
@@ -278,18 +393,17 @@
             startIn: 'downloads'
           });
         }
-        
         let targetDir = savedDirHandle;
         if (savedDirHandle.name.toLowerCase() === 'download' || savedDirHandle.name.toLowerCase() === 'downloads') {
           targetDir = await savedDirHandle.getDirectoryHandle('SK2', { create: true });
         }
-
         for (const item of blobsWithNames) {
           const fileHandle = await targetDir.getFileHandle(item.name, { create: true });
           const writable = await fileHandle.createWritable();
           await writable.write(item.blob);
           await writable.close();
         }
+        completeSaveUI(blobsWithNames.length);
         alert(`Download/SK2 폴더에 총 ${blobsWithNames.length}장의 사진이 저장되었습니다.`);
         return;
       } catch (err) {
@@ -307,13 +421,72 @@
       document.body.removeChild(a);
       await new Promise(r => setTimeout(r, 350));
     }
+    completeSaveUI(blobsWithNames.length);
   });
 
   document.getElementById('resetBtn').addEventListener('click', () => {
+    if (rawImages.length > 0 && !isCurrentSaved) {
+      if (!confirm('아직 저장하지 않은 사진이 있습니다. 저장하지 않고 다음으로 넘어가시겠습니까?')) {
+        return;
+      }
+    }
     rawImages = [];
     document.getElementById('pitInput').value = '';
     document.getElementById('contentInput').value = '';
+    markUnsaved();
+    updateHistoryUI();
     renderPreviews();
+    saveStateToStorage();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return;
+    try {
+      const state = JSON.parse(saved);
+      if (state.siteName) document.getElementById('siteName').value = state.siteName;
+      if (state.selectedDong) {
+        selectedDong = state.selectedDong;
+        document.querySelectorAll('#dongGroup .opt-btn').forEach(b => {
+          if (b.textContent === selectedDong) b.classList.add('active');
+        });
+      }
+      if (state.selectedFloor) {
+        selectedFloor = state.selectedFloor;
+        document.querySelectorAll('#floorGroup .opt-btn').forEach(b => {
+          if (b.textContent === selectedFloor) b.classList.add('active');
+        });
+      }
+      if (state.isPumpRoom) {
+        isPumpRoom = true;
+        pumpBtn.classList.add('active');
+      }
+      if (state.pitInput) document.getElementById('pitInput').value = state.pitInput;
+      if (state.contentInput) document.getElementById('contentInput').value = state.contentInput;
+      if (state.mergeCheck) document.getElementById('mergeCheck').checked = true;
+      if (state.lastSavedInfo) {
+        lastSavedInfo = state.lastSavedInfo;
+        updateHistoryUI();
+      }
+      if (state.isCurrentSaved) {
+        isCurrentSaved = true;
+        const btn = document.getElementById('saveBtn');
+        btn.classList.add('done');
+        btn.textContent = state.saveBtnText || '✅ 저장 완료';
+      }
+      if (Array.isArray(state.images) && state.images.length > 0) {
+        let loaded = 0;
+        state.images.forEach(url => {
+          const img = new Image();
+          img.onload = () => {
+            rawImages.push({ dataUrl: url, img });
+            loaded++;
+            if (loaded === state.images.length) renderPreviews();
+          };
+          img.src = url;
+        });
+      }
+    } catch (e) {}
   });
 </script>
 </body>
