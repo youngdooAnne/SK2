@@ -14,6 +14,7 @@ h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
 .sec{margin-bottom:12px}
 .lbl{font-weight:700;font-size:.88rem;display:block;margin-bottom:4px}
 input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
+.path-preview{margin-top:5px;font-size:.84rem;color:#1d4ed8;font-weight:700;background:#eff6ff;padding:6px 10px;border-radius:6px}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 .obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer;font-size:.9rem}
@@ -44,6 +45,11 @@ input[type=file]{display:none}
   <h1>현장 사진 보드판 넣기</h1>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
   <div class="sec"><span class="lbl">현장명</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW 아파트"></div>
+  <div class="sec">
+    <span class="lbl">저장 하위폴더명 (직접 지정)</span>
+    <input type="text" id="subDir" placeholder="예: 12월_지하피트 (비워두면 SK2에 바로 저장)">
+    <div class="path-preview" id="pathView">📂 현재 저장 경로: Download/SK2</div>
+  </div>
   <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
   <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
   <div class="sec"><span class="lbl">피트 번호 / 구역</span>
@@ -63,18 +69,21 @@ input[type=file]{display:none}
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
 <script>
-const K='sk2_tts',$=id=>document.getElementById(id);
+const K='sk2_dir_v1',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,imgs=new Array(),svd=false,dirH=null,lst={txt:'아직 저장 내역 없음',pit:''};
 
+const cleanDir=()=>($('subDir').value||'').trim().replace(/[\\/:*?"<>|]/g,'');
+const updPath=()=>{
+  let sub=cleanDir();
+  $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
+};
 const speak=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(txt);
-  u.lang='ko-KR';u.rate=1.05;
+  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=1.05;
   window.speechSynthesis.speak(u);
 };
-
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();log(v+' 선택됨');};
@@ -83,10 +92,11 @@ const mk=(a,el,cb)=>a.forEach(v=>{
 mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
 mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>flr=v);
 
-const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,dng,flr,pmp,pit:$('pit').value,cnt:$('cnt').value,mrg:$('mrg').checked,lst}));}catch(e){}};
+const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,subDir:$('subDir').value,dng,flr,pmp,pit:$('pit').value,cnt:$('cnt').value,mrg:$('mrg').checked,lst}));}catch(e){}};
 const unsv=()=>{svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
+$('subDir').oninput=()=>{updPath();sv();};
 $('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
 new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
 $('mrg').onchange=()=>{unsv();rnd();sv();};
@@ -137,11 +147,11 @@ const rnd=()=>{
     d.appendChild(dl);$('prev').appendChild(d);
   });
 };
-const fin=n=>{
+const fin=(n,folderLabel)=>{
   let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l}=inf();
   svd=true;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}장)`;
-  lst={txt:`${new Array(l,p).filter(Boolean).join(' ')||'위치미지정'} (${n}장 · ${t})`,pit:pr||p};
-  uh();rnd();sv();log(`저장 완료 (${n}장)`);
+  lst={txt:`[${folderLabel}] ${new Array(l,p).filter(Boolean).join(' ')||'위치미지정'} (${n}장 · ${t})`,pit:pr||p};
+  uh();rnd();sv();log(`${folderLabel} 폴더에 저장 완료 (${n}장)`);
 };
 $('sBtn').onclick=async()=>{
   if(!imgs.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
@@ -155,16 +165,18 @@ $('sBtn').onclick=async()=>{
   log('이미지 변환 및 저장 중...');
   let cs=bld(),{s,p,l,c}=inf(),nm=i=>new Array(s,p,l,c,i+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
   let bs=await Promise.all(cs.map((v,i)=>new Promise(r=>v.toBlob(b=>r({n:nm(i),b}),'image/jpeg',.92))));
+  let sub=cleanDir(),folderLabel=sub?`Download/SK2/${sub}`:'Download/SK2';
   if(picked){
     try{
       let td=picked.name.toLowerCase().startsWith('download')?await picked.getDirectoryHandle('SK2',{create:true}):picked;
+      if(sub)td=await td.getDirectoryHandle(sub,{create:true});
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
-      fin(bs.length);alert(`Download/SK2 폴더에 ${bs.length}장 저장 완료`);return;
+      fin(bs.length,folderLabel);alert(`${folderLabel} 폴더에 ${bs.length}장 저장 완료`);return;
     }catch(e){dirH=null;log('쓰기 오류: '+e.message);}
   }
   log('일반 다운로드 실행 중...');
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.n;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
-  fin(bs.length);
+  fin(bs.length,'Download');
 };
 $('rBtn').onclick=()=>{
   if(imgs.length&&!svd&&!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
@@ -175,8 +187,8 @@ $('rBtn').onclick=()=>{
 };
 window.onload=()=>{
   let r=localStorage.getItem(K);
-  if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.dng){dng=o.dng;document.querySelectorAll('#dGrp .obtn').forEach(b=>{if(b.textContent===dng)b.classList.add('act');});}if(o.flr){flr=o.flr;document.querySelectorAll('#fGrp .obtn').forEach(b=>{if(b.textContent===flr)b.classList.add('act');});}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;if(o.lst){lst=o.lst;uh();}}catch(e){}}
-  log('정상 작동 준비 완료');
+  if(r){try{let o=JSON.parse(r);if(o.site)$('site').value=o.site;if(o.subDir)$('subDir').value=o.subDir;if(o.dng){dng=o.dng;document.querySelectorAll('#dGrp .obtn').forEach(b=>{if(b.textContent===dng)b.classList.add('act');});}if(o.flr){flr=o.flr;document.querySelectorAll('#fGrp .obtn').forEach(b=>{if(b.textContent===flr)b.classList.add('act');});}if(o.pmp){pmp=true;$('pump').classList.add('act');}if(o.pit)$('pit').value=o.pit;if(o.cnt)$('cnt').value=o.cnt;if(o.mrg)$('mrg').checked=true;if(o.lst){lst=o.lst;uh();}}catch(e){}}
+  updPath();log('정상 작동 준비 완료');
 };
 </script>
 </body>
