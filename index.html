@@ -314,14 +314,15 @@ const doNext=(silent=false)=>{
   unsv();uh();rnd();sv();
   if(!silent){
     let cur=new Array(dng,flr).filter(Boolean).join(', ');
-    let msg=cur?`다음 위치는 ${cur} 입니다.`:'선택된 위치가 없습니다.';
+    let msg=cur?`현재 위치는 ${cur} 입니다.`:'선택된 위치가 없습니다.';
     speakNow(msg);log(msg);
   }
 };
 
 const fin=async(n,folderLabel)=>{
   let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l,c}=inf();
-  svd=true;$('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}장)`;
+  svd=true;
+  $('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}장)`;
   lst={txt:`[${folderLabel}] ${new Array(l,p,c).filter(Boolean).join(' ')||'위치미지정'} (${n}장 · ${t})`,pit:pr||p};
   uh();rnd();sv();
   log(`${folderLabel} 저장 완료! "다음" 말씀하시면 넘어갑니다`);
@@ -356,10 +357,12 @@ $('sBtn').onclick=async()=>{
       let td=picked.name.toLowerCase().startsWith('download')?await picked.getDirectoryHandle('SK2',{create:true}):picked;
       if(sub)td=await td.getDirectoryHandle(sub,{create:true});
       for(let it of bs){let f=await td.getFileHandle(it.n,{create:true}),w=await f.createWritable();await w.write(it.b);await w.close();}
+      svd=true;
       await fin(bs.length,folderLabel);return;
     }catch(e){dirH=null;}
   }
   for(let it of bs){let a=document.createElement('a');a.href=URL.createObjectURL(it.b);a.download=it.n;document.body.appendChild(a);a.click();document.body.removeChild(a);await new Promise(r=>setTimeout(r,350));}
+  svd=true;
   await fin(bs.length,'Download');
 };
 
