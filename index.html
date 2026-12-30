@@ -6,9 +6,11 @@
 <title>현장 사진보드 - 루원시티2차</title>
 <style>
 *{box-sizing:border-box;font-family:sans-serif}
-body{margin:0;padding:12px 12px 120px;background:#f4f6f8}
+body{margin:0;padding:12px 12px 130px;background:#f4f6f8}
 .box{max-width:600px;margin:auto;background:#fff;padding:16px;border-radius:12px}
-h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
+.top-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.top-hdr h1{font-size:1.2rem;margin:0;color:#1a365d;flex:1;text-align:center;padding-left:34px}
+.gear-btn{width:34px;height:34px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;font-size:1.15rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .hbar{background:#1e293b;color:#fff;padding:9px;border-radius:8px;font-size:.86rem;margin-bottom:10px}
 .tag{background:#38bdf8;color:#000;font-weight:700;padding:2px 6px;border-radius:4px;margin-right:6px}
 .sec{margin-bottom:12px}
@@ -19,24 +21,25 @@ input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;
 .fmk{padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
 .mmini{padding:9px 11px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.95rem}
 .mmini.on{background:#dc2626}
-.path-preview{margin-top:5px;font-size:.84rem;color:#1d4ed8;font-weight:700;background:#eff6ff;padding:6px 10px;border-radius:6px}
+.map-btn{padding:9px 10px;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
+.path-preview{margin-top:5px;font-size:.84rem;color:#1d4ed8;font-weight:700;background:#eff6ff;padding:7px 10px;border-radius:6px;line-height:1.4;word-break:break-all}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 .obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer;font-size:.9rem}
 .obtn.act{background:#2563eb;color:#fff;font-weight:700}
-.tbtn{padding:9px 10px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tbtn{padding:9px 8px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.86rem}
 .tbtn.act{background:#059669;color:#fff;border-color:#059669}
-.arow,.brow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.brow{grid-template-columns:2.2fr 1fr}
-.fbtn{padding:13px;background:#334155;color:#fff;border-radius:10px;font-weight:700;text-align:center;cursor:pointer}
-.fbtn.cam{background:#0284c7}
+.arow{display:grid;grid-template-columns:1fr 2.6fr;gap:8px;margin-top:12px}
+.brow{display:grid;grid-template-columns:2.2fr 1fr;gap:8px;margin-top:12px}
+.fbtn{padding:15px 6px;background:#475569;color:#fff;border-radius:10px;font-weight:700;text-align:center;cursor:pointer;font-size:.88rem;display:flex;align-items:center;justify-content:center}
+.fbtn.cam{background:#0284c7;font-size:1.08rem;padding:16px 10px;box-shadow:0 2px 6px rgba(2,132,199,.3)}
 input[type=file]{display:none}
-.mbar{display:flex;gap:6px;align-items:center;margin-top:10px;background:#f5f3ff;border:1px solid #ddd6fe;padding:8px;border-radius:8px;flex-wrap:wrap}
-.mbtn{flex:1;min-width:140px;padding:10px 8px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.88rem;cursor:pointer}
-.mbtn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
-.swbtn{padding:10px 10px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.86rem;cursor:pointer;white-space:nowrap}
-.swbtn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
-.mcbtn{padding:10px;background:#e2e8f0;color:#334155;border:none;border-radius:8px;font-weight:700;font-size:.84rem;cursor:pointer}
+.mbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:calc(100% - 20px);max-width:580px;z-index:990;display:flex;gap:6px;align-items:center;background:rgba(30,27,75,.95);border:2px solid #8b5cf6;padding:10px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.38);flex-wrap:wrap}
+.mbtn{flex:1;min-width:135px;padding:11px 8px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer}
+.mbtn:disabled{background:#475569;color:#94a3b8;cursor:not-allowed}
+.swbtn{padding:11px 10px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.swbtn:disabled{background:#475569;color:#94a3b8;cursor:not-allowed}
+.mcbtn{padding:11px 9px;background:#e2e8f0;color:#1e293b;border:none;border-radius:8px;font-weight:700;font-size:.84rem;cursor:pointer}
 #prev{margin-top:12px;display:flex;flex-direction:column;gap:10px}
 .pitem{position:relative;border:3px solid #ddd;border-radius:8px;overflow:hidden;background:#fff}
 .pitem.sel{border-color:#7c3aed;box-shadow:0 0 0 2px rgba(124,58,237,.25)}
@@ -48,17 +51,40 @@ input[type=file]{display:none}
 .ubtn{background:#d97706;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;font-size:.82rem;cursor:pointer}
 .badge{background:#16a34a;color:#fff;font-weight:700;padding:4px 8px;border-radius:6px;font-size:.82rem}
 .dbtn{position:absolute;top:8px;right:8px;background:#dc2626;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;cursor:pointer}
-.sbtn{padding:15px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700}
+.sbtn{padding:15px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1.05rem;font-weight:700}
 .sbtn.done{background:#475569}
 .rbtn{padding:15px;background:#e2e8f0;border:none;border-radius:10px;font-weight:700}
-#diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700}
-.fab-mic{position:fixed;right:0;top:42%;z-index:999;width:36px;padding:14px 4px;background:#7c3aed;color:#fff;border:none;border-radius:14px 0 0 14px;font-size:.85rem;font-weight:700;line-height:1.25;text-align:center;box-shadow:-2px 4px 12px rgba(0,0,0,.28);cursor:pointer;touch-action:none;user-select:none;writing-mode:vertical-rl;text-orientation:upright}
+#diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700;line-height:1.4}
+.fab-mic{position:fixed;right:0;top:42%;z-index:999;width:26px;padding:11px 2px;background:rgba(124,58,237,.88);color:#fff;border:none;border-radius:10px 0 0 10px;font-size:.76rem;font-weight:700;line-height:1.15;text-align:center;box-shadow:-1px 3px 8px rgba(0,0,0,.22);cursor:pointer;touch-action:none;user-select:none;writing-mode:vertical-rl;text-orientation:upright}
 .fab-mic.on{background:#dc2626}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:2000;display:none;flex-direction:column}
+.modal-card{background:#fff;margin:auto;width:calc(100% - 24px);max-width:520px;border-radius:14px;padding:16px;max-height:90vh;overflow-y:auto}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px}
+.modal-hdr h2{margin:0;font-size:1.08rem;color:#0f172a}
+.xbtn{background:#dc2626;color:#fff;border:none;border-radius:8px;padding:7px 13px;font-weight:700;font-size:.92rem;cursor:pointer}
+.cfg-row{display:flex;align-items:center;justify-content:space-between;padding:10px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;gap:8px}
+.cfg-info{font-size:.9rem;font-weight:700;color:#1e293b}
+.cfg-st{font-size:.78rem;color:#64748b;margin-top:2px}
+.cfg-st.ok{color:#16a34a;font-weight:700}
+.cfg-btns{display:flex;gap:5px}
+.cbtn-up{padding:8px 10px;background:#2563eb;color:#fff;border-radius:8px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.cbtn-del{padding:8px 9px;background:#fee2e2;color:#dc2626;border:none;border-radius:8px;font-size:.82rem;font-weight:700;cursor:pointer}
+.map-top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#0f172a;color:#fff;gap:6px;flex-wrap:wrap}
+.map-tabs{display:flex;gap:4px}
+.mtab{padding:6px 9px;border:1px solid #475569;background:#1e293b;color:#cbd5e1;border-radius:6px;font-size:.82rem;font-weight:700;cursor:pointer}
+.mtab.act{background:#0284c7;color:#fff;border-color:#38bdf8}
+.map-stage{flex:1;position:relative;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;background:#020617}
+.map-stage img{max-width:100%;max-height:100%;transform-origin:center center;user-select:none;-webkit-user-drag:none}
+.map-empty{color:#cbd5e1;text-align:center;padding:24px;font-size:.95rem;line-height:1.6}
+.map-hint{background:rgba(15,23,42,.85);color:#e2e8f0;text-align:center;font-size:.78rem;padding:6px}
 </style>
 </head>
 <body>
 <div class="box">
-  <h1>현장 사진 보드판 넣기</h1>
+  <div class="top-hdr">
+    <h1>현장 사진 보드판 넣기</h1>
+    <button type="button" class="gear-btn" id="cfgBtn" title="환경설정 (층별 피트 배치도 등록)">⚙️</button>
+  </div>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
   <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
   <div class="sec">
@@ -68,7 +94,7 @@ input[type=file]{display:none}
       <input type="text" id="subDir" placeholder="층수 선택 시 자동지정 또는 직접입력">
       <button type="button" class="fmk" id="mkDirsBtn">📁 층별폴더 생성</button>
     </div>
-    <div class="path-preview" id="pathView">📂 현재 저장 경로: Download/SK2</div>
+    <div class="path-preview" id="pathView">📂 현재 저장 경로:<br>Download/SK2</div>
   </div>
   <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
   <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
@@ -76,6 +102,7 @@ input[type=file]{display:none}
     <div class="frow">
       <b>PIT-</b><input type="text" id="pit" placeholder="번호 입력">
       <button type="button" class="mmini" id="pitMic" title="피트 번호만 말로 입력">🎤</button>
+      <button type="button" class="map-btn" id="openMapBtn">🗺️ 배치도</button>
       <button type="button" class="tbtn" id="pump">펌프실</button>
       <button type="button" class="tbtn" id="emptyRm">공실</button>
     </div>
@@ -87,22 +114,45 @@ input[type=file]{display:none}
     </div>
   </div>
   <div class="arow">
-    <label class="fbtn">🖼 앨범 선택<input type="file" id="alb" accept="image/*" multiple></label>
+    <label class="fbtn">🖼 앨범<input type="file" id="alb" accept="image/*" multiple></label>
     <label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
-  </div>
-  <div class="mbar" id="mBar" style="display:none">
-    <button type="button" class="mbtn" id="mergeBtn" disabled>🔗 합칠 사진 2~4장 선택</button>
-    <button type="button" class="swbtn" id="swapBtn" disabled>⇄ 위치 바꾸기</button>
-    <button type="button" class="mcbtn" id="clearSelBtn">선택해제</button>
   </div>
   <div id="prev"></div>
   <div class="brow">
-    <button type="button" class="sbtn" id="sBtn">💾 한 번에 저장하기</button>
+    <button type="button" class="sbtn" id="sBtn">💾 저장</button>
     <button type="button" class="rbtn" id="rBtn">➡ 다음</button>
   </div>
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
 </div>
+<div class="mbar" id="mBar" style="display:none">
+  <button type="button" class="mbtn" id="mergeBtn" disabled>🔗 합치기</button>
+  <button type="button" class="swbtn" id="swapBtn" disabled>⇄ 바꾸기</button>
+  <button type="button" class="mcbtn" id="clearSelBtn">해제</button>
+</div>
 <button type="button" class="fab-mic" id="micBtn">🎤음성</button>
+
+<div class="modal-bg" id="cfgModal">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <h2>⚙️ 환경설정 · 층별 피트 배치도 등록</h2>
+      <button type="button" class="xbtn" id="closeCfgBtn">✖ 닫기</button>
+    </div>
+    <div style="font-size:.82rem;color:#475569;margin-bottom:10px">각 층의 피트 번호 배치도 사진을 등록해 두면 촬영 중 [🗺️ 배치도] 버튼으로 바로 확대해서 볼 수 있습니다.</div>
+    <div id="cfgList"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="mapModal">
+  <div class="map-top">
+    <div class="map-tabs" id="mapTabs"></div>
+    <div style="display:flex;gap:6px">
+      <button type="button" class="mtab" id="resetZoomBtn">100%</button>
+      <button type="button" class="xbtn" id="closeMapBtn">✖ 닫기</button>
+    </div>
+  </div>
+  <div class="map-stage" id="mapStage"></div>
+  <div class="map-hint">두 손가락으로 확대/축소 · 한 손가락으로 이동 · 더블탭 초기화</div>
+</div>
 <script>
 const K='sk2_voice_v11',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
@@ -125,6 +175,9 @@ const idb=(mode,fn)=>new Promise((res,rej)=>{
 
 const saveDirHandle=h=>idb('readwrite',(st,res,rej)=>{const r=st.put(h,'sk2_handle');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
 const loadDirHandle=()=>idb('readonly',(st,res,rej)=>{const r=st.get('sk2_handle');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}).catch(()=>null);
+const saveFloorMap=(fc,blob)=>idb('readwrite',(st,res,rej)=>{const r=st.put(blob,'map_'+fc);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
+const loadFloorMap=fc=>idb('readonly',(st,res,rej)=>{const r=st.get('map_'+fc);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}).catch(()=>null);
+const delFloorMap=fc=>idb('readwrite',(st,res,rej)=>{const r=st.delete('map_'+fc);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
 
 const localDateStr=()=>{
   let d=new Date();
@@ -148,7 +201,7 @@ const flrCode=f=>({'지하 1층':'B1F','지하 2층':'B2F','지하 3층':'B3F','
 const cleanDir=()=>($('subDir').value||'').trim().replace(/[\\/:*?"<>|]/g,'');
 const updPath=()=>{
   let sub=cleanDir();
-  $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
+  $('pathView').innerHTML=sub?`📂 현재 저장 경로:<br>Download/SK2/${sub}`:'📂 현재 저장 경로:<br>Download/SK2';
 };
 
 const decodeName=raw=>{
@@ -305,6 +358,166 @@ const selBtn=(grpId,val)=>{
   document.querySelectorAll(`#${grpId} .obtn`).forEach(b=>b.classList.toggle('act',b.textContent===val));
 };
 
+const FLOOR_MAPS=[
+  {fc:'B1F',label:'지하 1층'},
+  {fc:'B2F',label:'지하 2층'},
+  {fc:'B3F',label:'지하 3층'},
+  {fc:'B4F',label:'지하 4층'}
+];
+let curMapUrl=null;
+
+const renderCfgList=async()=>{
+  const box=$('cfgList');
+  box.innerHTML='';
+  for(const item of FLOOR_MAPS){
+    const savedBlob=await loadFloorMap(item.fc);
+    const row=document.createElement('div');
+    row.className='cfg-row';
+
+    const info=document.createElement('div');
+    info.innerHTML=`<div class="cfg-info">${item.label} (${item.fc})</div><div class="cfg-st ${savedBlob?'ok':''}">${savedBlob?'✅ 배치도 등록됨':'미등록'}</div>`;
+    row.appendChild(info);
+
+    const btns=document.createElement('div');
+    btns.className='cfg-btns';
+
+    const upLbl=document.createElement('label');
+    upLbl.className='cbtn-up';
+    upLbl.textContent=savedBlob?'🔄 교체':'📁 등록';
+    const upIn=document.createElement('input');
+    upIn.type='file';upIn.accept='image/*';
+    upIn.onchange=async e=>{
+      const f=e.target.files[0];
+      if(!f)return;
+      try{
+        await saveFloorMap(item.fc,f);
+        await renderCfgList();
+        log(`${item.label} 피트 배치도 저장 완료`);
+      }catch(err){
+        alert('배치도 저장 오류: '+err.message);
+      }
+      e.target.value='';
+    };
+    upLbl.appendChild(upIn);
+    btns.appendChild(upLbl);
+
+    if(savedBlob){
+      const delB=document.createElement('button');
+      delB.type='button';
+      delB.className='cbtn-del';
+      delB.textContent='삭제';
+      delB.onclick=async()=>{
+        await delFloorMap(item.fc);
+        await renderCfgList();
+        log(`${item.label} 피트 배치도 삭제됨`);
+      };
+      btns.appendChild(delB);
+    }
+    row.appendChild(btns);
+    box.appendChild(row);
+  }
+};
+
+$('cfgBtn').onclick=async()=>{
+  await renderCfgList();
+  $('cfgModal').style.display='flex';
+};
+$('closeCfgBtn').onclick=()=>{$('cfgModal').style.display='none';};
+
+let mScale=1,mTx=0,mTy=0,mImg=null;
+const applyMapTransform=()=>{
+  if(mImg)mImg.style.transform=`translate(${mTx}px, ${mTy}px) scale(${mScale})`;
+};
+const resetMapTransform=()=>{mScale=1;mTx=0;mTy=0;applyMapTransform();};
+
+const showFloorMapInModal=async fc=>{
+  document.querySelectorAll('#mapTabs .mtab').forEach(b=>b.classList.toggle('act',b.dataset.fc===fc));
+  const stage=$('mapStage');
+  stage.innerHTML='';
+  if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
+  mImg=null;
+  const blob=await loadFloorMap(fc);
+  if(!blob){
+    const name=(FLOOR_MAPS.find(x=>x.fc===fc)||{}).label||fc;
+    stage.innerHTML=`<div class="map-empty"><b>${name} (${fc})</b> 배치도가 아직 등록되지 않았습니다.<br><br>우측 상단 <b>[⚙️]</b> 설정에서 해당 층 배치도 사진을 먼저 등록해 주세요.</div>`;
+    return;
+  }
+  curMapUrl=URL.createObjectURL(blob);
+  const img=document.createElement('img');
+  img.src=curMapUrl;
+  stage.appendChild(img);
+  mImg=img;
+  resetMapTransform();
+};
+
+(()=>{
+  const tabs=$('mapTabs');
+  FLOOR_MAPS.forEach(item=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='mtab';b.dataset.fc=item.fc;b.textContent=item.fc;
+    b.onclick=()=>showFloorMapInModal(item.fc);
+    tabs.appendChild(b);
+  });
+
+  const stage=$('mapStage');
+  let pDist=0,pScale=1,dragX=0,dragY=0,baseTx=0,baseTy=0,isPan=false,lastTap=0;
+  const getDist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+
+  stage.addEventListener('touchstart',e=>{
+    if(!mImg)return;
+    if(e.touches.length===2){
+      isPan=false;
+      pDist=getDist(e.touches);
+      pScale=mScale;
+    }else if(e.touches.length===1){
+      const now=Date.now();
+      if(now-lastTap<280){
+        if(mScale>1.1)resetMapTransform();
+        else{mScale=2.5;applyMapTransform();}
+        lastTap=0;return;
+      }
+      lastTap=now;
+      isPan=true;
+      dragX=e.touches[0].clientX;
+      dragY=e.touches[0].clientY;
+      baseTx=mTx;
+      baseTy=mTy;
+    }
+  },{passive:false});
+
+  stage.addEventListener('touchmove',e=>{
+    if(!mImg)return;
+    e.preventDefault();
+    if(e.touches.length===2&&pDist>0){
+      const nextScale=Math.min(6,Math.max(1,pScale*(getDist(e.touches)/pDist)));
+      mScale=nextScale;
+      if(mScale===1){mTx=0;mTy=0;}
+      applyMapTransform();
+    }else if(e.touches.length===1&&isPan&&mScale>1){
+      mTx=baseTx+(e.touches[0].clientX-dragX);
+      mTy=baseTy+(e.touches[0].clientY-dragY);
+      applyMapTransform();
+    }
+  },{passive:false});
+
+  stage.addEventListener('touchend',e=>{
+    if(e.touches.length<2)pDist=0;
+    if(e.touches.length===0)isPan=false;
+  });
+})();
+
+$('resetZoomBtn').onclick=resetMapTransform;
+$('openMapBtn').onclick=async()=>{
+  const targetFc=flrCode(flr)||'B1F';
+  $('mapModal').style.display='flex';
+  await showFloorMapInModal(targetFc);
+};
+$('closeMapBtn').onclick=()=>{
+  $('mapModal').style.display='none';
+  if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
+  mImg=null;
+};
+
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
@@ -317,7 +530,7 @@ mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),
 });
 
 const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,ymBase:$('ymBase').value,subDir:$('subDir').value,dng,flr,pmp,emp,pit:$('pit').value,cnt:$('cnt').value,lst}));}catch(e){}};
-const unsv=()=>{stopActiveRec();svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
+const unsv=()=>{stopActiveRec();svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 저장';};
 const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
 
 $('ymBase').oninput=()=>{
@@ -411,6 +624,7 @@ const add=fl=>Array.from(fl).forEach(f=>{
 $('alb').onchange=e=>{add(e.target.files);e.target.value='';};
 $('cam').onchange=e=>{add(e.target.files);e.target.value='';};
 
+
 const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
   let l=new Array(dng,flr).filter(Boolean).join(' ');
@@ -463,32 +677,32 @@ const drwGroup=(g,fileName)=>{
 };
 
 const updMergeBar=()=>{
-  if(groups.length<2){
+  let selGroups=groups.filter(g=>g.sel);
+  if(groups.length<2||selGroups.length===0){
     $('mBar').style.display='none';
     return;
   }
   $('mBar').style.display='flex';
-  let selGroups=groups.filter(g=>g.sel);
   let selImgCnt=selGroups.reduce((a,g)=>a+g.imgs.length,0);
   if(selGroups.length>=2&&selImgCnt>=2&&selImgCnt<=4){
     $('mergeBtn').disabled=false;
-    $('mergeBtn').textContent=`🔗 선택한 ${selImgCnt}장 하나로 합치기`;
+    $('mergeBtn').textContent=`🔗 ${selImgCnt}장 합치기`;
   }else if(selImgCnt>4){
     $('mergeBtn').disabled=true;
-    $('mergeBtn').textContent=`⚠️ 최대 4장까지만 합칠 수 있습니다 (현재 ${selImgCnt}장)`;
+    $('mergeBtn').textContent=`⚠️ 최대 4장 초과 (${selImgCnt}장)`;
   }else{
     $('mergeBtn').disabled=true;
-    $('mergeBtn').textContent=`🔗 합칠 사진 2~4장 선택 (${selImgCnt}장 선택됨)`;
+    $('mergeBtn').textContent=`🔗 1개 더 선택 (${selImgCnt}장)`;
   }
 
   if(selGroups.length===2){
     let i1=groups.indexOf(selGroups[0])+1;
     let i2=groups.indexOf(selGroups[1])+1;
     $('swapBtn').disabled=false;
-    $('swapBtn').textContent=`⇄ #${i1} ↔ #${i2} 바꾸기`;
+    $('swapBtn').textContent=`⇄ #${i1}↔#${i2} 바꾸기`;
   }else{
     $('swapBtn').disabled=true;
-    $('swapBtn').textContent='⇄ 위치 바꾸기 (2개 선택)';
+    $('swapBtn').textContent='⇄ 바꾸기';
   }
 };
 
@@ -559,6 +773,7 @@ const rnd=()=>{
         groups.splice(i,1,...split);
         sortGroups();
         unsv();rnd();
+        speakNow('합치기 해제했습니다');
         log('합치기 해제됨');
       };
       topBar.appendChild(unBtn);
@@ -586,7 +801,6 @@ const rnd=()=>{
     $('prev').appendChild(d);
   });
 };
-
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
@@ -626,12 +840,13 @@ $('mkDirsBtn').onclick=async()=>{
 
 const doNext=(silent=false)=>{
   stopActiveRec();
+  let prevPit=$('pit').value.trim();
+  let prevLoc=new Array(dng,flr,prevPit?`피트 ${prevPit}번`:'').filter(Boolean).join(' ');
   groups=new Array();$('pit').value='';$('cnt').value='';
   pmp=false;$('pump').classList.remove('act');emp=false;$('emptyRm').classList.remove('act');
   unsv();uh();rnd();sv();
   if(!silent){
-    let cur=new Array(dng,flr).filter(Boolean).join(', ');
-    let msg=cur?`현재 위치는 ${cur} 입니다. 다음 위치를 꼭 확인하세요.`:'선택된 위치가 없습니다. 다음 위치를 꼭 확인하세요.';
+    let msg=prevLoc?`${prevLoc} 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.`:'선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
     speakNow(msg);log(msg);
   }
 };
@@ -660,7 +875,7 @@ $('sBtn').onclick=async()=>{
       picked=await openSK2Dir(false);
     }catch(e){
       dirH=null;subHandles={};
-      $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
+      $('sBtn').disabled=false;$('sBtn').textContent='💾 저장';
       if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
       return;
     }
@@ -675,7 +890,7 @@ $('sBtn').onclick=async()=>{
   let ans=await listenOnce(4);
   if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
   if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (현재 화면 순서대로 저장)\n\n저장할까요?`)){
-    $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
+    $('sBtn').disabled=false;$('sBtn').textContent='💾 저장';log('저장 취소됨');return;
   }
   $('sBtn').textContent='⏳ 파일 생성 및 저장 중...';
   let bs=[];
@@ -713,7 +928,7 @@ $('sBtn').onclick=async()=>{
     }catch(e){
       dirH=null;
       alert('폴더 저장 오류: '+e.message);
-      $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
+      $('sBtn').disabled=false;$('sBtn').textContent='💾 저장';
       return;
     }
   }
@@ -789,5 +1004,7 @@ window.onload=async()=>{
 </script>
 </body>
 </html>
+
+
 
 
