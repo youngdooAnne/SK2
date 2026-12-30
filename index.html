@@ -31,9 +31,11 @@ input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;
 .fbtn{padding:13px;background:#334155;color:#fff;border-radius:10px;font-weight:700;text-align:center;cursor:pointer}
 .fbtn.cam{background:#0284c7}
 input[type=file]{display:none}
-.mbar{display:flex;gap:6px;align-items:center;margin-top:10px;background:#f5f3ff;border:1px solid #ddd6fe;padding:8px;border-radius:8px}
-.mbtn{flex:1;padding:10px 8px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer}
+.mbar{display:flex;gap:6px;align-items:center;margin-top:10px;background:#f5f3ff;border:1px solid #ddd6fe;padding:8px;border-radius:8px;flex-wrap:wrap}
+.mbtn{flex:1;min-width:140px;padding:10px 8px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.88rem;cursor:pointer}
 .mbtn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
+.swbtn{padding:10px 10px;background:#0284c7;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.86rem;cursor:pointer;white-space:nowrap}
+.swbtn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
 .mcbtn{padding:10px;background:#e2e8f0;color:#334155;border:none;border-radius:8px;font-weight:700;font-size:.84rem;cursor:pointer}
 #prev{margin-top:12px;display:flex;flex-direction:column;gap:10px}
 .pitem{position:relative;border:3px solid #ddd;border-radius:8px;overflow:hidden;background:#fff}
@@ -89,7 +91,8 @@ input[type=file]{display:none}
     <label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
   </div>
   <div class="mbar" id="mBar" style="display:none">
-    <button type="button" class="mbtn" id="mergeBtn" disabled>🔗 합칠 사진 2~4장 선택하세요</button>
+    <button type="button" class="mbtn" id="mergeBtn" disabled>🔗 합칠 사진 2~4장 선택</button>
+    <button type="button" class="swbtn" id="swapBtn" disabled>⇄ 위치 바꾸기</button>
     <button type="button" class="mcbtn" id="clearSelBtn">선택해제</button>
   </div>
   <div id="prev"></div>
@@ -226,16 +229,20 @@ const getOrCreateDir=async(parentHandle,name)=>{
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;window.speechSynthesis.speak(u);},50);
+  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.85;window.speechSynthesis.speak(u);},50);
 };
 
 const speakAsync=txt=>new Promise(res=>{
   if(!('speechSynthesis'in window))return res();
   window.speechSynthesis.cancel();
-  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;
-  u.onend=()=>res();u.onerror=()=>res();
-  window.speechSynthesis.speak(u);
-  setTimeout(res,7000);
+  setTimeout(()=>{
+    let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.85;
+    let settled=false;
+    const done=()=>{if(!settled){settled=true;res();}};
+    u.onend=done;u.onerror=done;
+    window.speechSynthesis.speak(u);
+    setTimeout(done,7000);
+  },50);
 });
 
 const stopActiveRec=()=>{
@@ -249,21 +256,49 @@ const listenOnce=(sec=6)=>new Promise(res=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return res('');
   stopActiveRec();
-  let rec=new SR(),done=false;
-  activeRec=rec;
-  rec.lang='ko-KR';rec.interimResults=false;rec.maxAlternatives=1;
+  const deadline=Date.now()+sec*1000;
+  let finished=false,gotResult='';
   const finish=val=>{
-    if(!done){
-      done=true;
-      if(activeRec===rec)activeRec=null;
-      try{rec.stop();}catch(e){}
+    if(!finished){
+      finished=true;
+      activeRec=null;
       res(val);
     }
   };
-  rec.onresult=e=>finish((e.results[0][0].transcript||'').trim());
-  rec.onerror=()=>finish('');
-  rec.onend=()=>finish('');
-  try{rec.start();setTimeout(()=>finish(''),sec*1000);}catch(e){activeRec=null;res('');}
+  const masterTimer=setTimeout(()=>{
+    stopActiveRec();
+    finish(gotResult);
+  },sec*1000);
+
+  const attempt=()=>{
+    if(finished||Date.now()>=deadline-250){
+      clearTimeout(masterTimer);
+      return finish(gotResult);
+    }
+    let rec=new SR(),endedThis=false;
+    activeRec=rec;
+    rec.lang='ko-KR';rec.interimResults=false;rec.maxAlternatives=1;
+    const retryOrDone=()=>{
+      if(endedThis)return;
+      endedThis=true;
+      if(activeRec===rec)activeRec=null;
+      try{rec.stop();}catch(e){}
+      if(gotResult||finished||Date.now()>=deadline-350){
+        clearTimeout(masterTimer);
+        finish(gotResult);
+      }else{
+        setTimeout(attempt,180);
+      }
+    };
+    rec.onresult=e=>{
+      gotResult=(e.results[0][0].transcript||'').trim();
+      retryOrDone();
+    };
+    rec.onerror=retryOrDone;
+    rec.onend=retryOrDone;
+    try{rec.start();}catch(e){retryOrDone();}
+  };
+  attempt();
 });
 
 const selBtn=(grpId,val)=>{
@@ -343,24 +378,35 @@ $('micBtn').onclick=async()=>{
   if(t.includes('다음')){$('rBtn').click();return;}
   speakNow('입력 완료');
 };
+
 const sortGroups=()=>{
   groups.sort((a,b)=>(a.imgs.length-b.imgs.length)||(a.id-b.id));
 };
 
+const resizeToBoardBase=im=>{
+  let c=document.createElement('canvas'),W=1200,H=900;
+  c.width=W;c.height=H;
+  let x=c.getContext('2d');
+  let tr=W/H,ir=im.width/im.height,sx=0,sy=0,sw=im.width,sh=im.height;
+  if(ir>tr){sw=im.height*tr;sx=(im.width-sw)/2;}else{sh=im.width/tr;sy=(im.height-sh)/2;}
+  x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
+  return c;
+};
+
 const add=fl=>Array.from(fl).forEach(f=>{
-  let r=new FileReader();
-  r.onload=e=>{
-    let im=new Image();
-    im.onload=()=>{
-      groups.push({id:nextGid++,imgs:[im],sel:false});
-      sortGroups();
-      unsv();rnd();
-      let total=groups.reduce((acc,g)=>acc+g.imgs.length,0);
-      log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
-    };
-    im.src=e.target.result;
+  let objUrl=URL.createObjectURL(f);
+  let im=new Image();
+  im.onload=()=>{
+    let baseCanvas=resizeToBoardBase(im);
+    URL.revokeObjectURL(objUrl);
+    groups.push({id:nextGid++,imgs:[baseCanvas],sel:false});
+    sortGroups();
+    unsv();rnd();
+    let total=groups.reduce((acc,g)=>acc+g.imgs.length,0);
+    log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
   };
-  r.readAsDataURL(f);
+  im.onerror=()=>URL.revokeObjectURL(objUrl);
+  im.src=objUrl;
 });
 $('alb').onchange=e=>{add(e.target.files);e.target.value='';};
 $('cam').onchange=e=>{add(e.target.files);e.target.value='';};
@@ -380,11 +426,9 @@ const makeFileName=idx=>{
   return new Array(fShort,p,dng,cUnder,idx+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
 };
 
-const drwSingle=(im,fileName)=>{
+const drwSingle=(baseCanvas,fileName)=>{
   let c=document.createElement('canvas'),W=1200,H=900;c.width=W;c.height=H;let x=c.getContext('2d');
-  let tr=W/H,ir=im.width/im.height,sx=0,sy=0,sw=im.width,sh=im.height;
-  if(ir>tr){sw=im.height*tr;sx=(im.width-sw)/2;}else{sh=im.width/tr;sy=(im.height-sh)/2;}
-  x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
+  x.drawImage(baseCanvas,0,0,W,H);
   let{s,p,l,c:ct,d}=inf(),bw=350,bh=165,bx=18,by=H-bh-18;
   x.fillStyle='rgba(255,255,255,.9)';x.fillRect(bx,by,bw,bh);x.strokeStyle='#1e3a8a';x.lineWidth=3;x.strokeRect(bx,by,bw,bh);
   x.fillStyle='#111';
@@ -436,6 +480,16 @@ const updMergeBar=()=>{
     $('mergeBtn').disabled=true;
     $('mergeBtn').textContent=`🔗 합칠 사진 2~4장 선택 (${selImgCnt}장 선택됨)`;
   }
+
+  if(selGroups.length===2){
+    let i1=groups.indexOf(selGroups[0])+1;
+    let i2=groups.indexOf(selGroups[1])+1;
+    $('swapBtn').disabled=false;
+    $('swapBtn').textContent=`⇄ #${i1} ↔ #${i2} 바꾸기`;
+  }else{
+    $('swapBtn').disabled=true;
+    $('swapBtn').textContent='⇄ 위치 바꾸기 (2개 선택)';
+  }
 };
 
 $('mergeBtn').onclick=()=>{
@@ -443,11 +497,26 @@ $('mergeBtn').onclick=()=>{
   let mergedImgs=[];
   selGroups.forEach(g=>mergedImgs.push(...g.imgs));
   if(mergedImgs.length<2||mergedImgs.length>4)return;
+  let cnt=mergedImgs.length;
   groups=groups.filter(g=>!g.sel);
   groups.push({id:nextGid++,imgs:mergedImgs,sel:false});
   sortGroups();
   unsv();rnd();
-  log(`${mergedImgs.length}장 합치기 완료 (단독 우선순 자동 정렬됨)`);
+  speakNow(`${cnt}장 합치기 완료`);
+  log(`${cnt}장 합치기 완료`);
+};
+
+$('swapBtn').onclick=()=>{
+  let idxs=[];
+  groups.forEach((g,i)=>{if(g.sel)idxs.push(i);});
+  if(idxs.length!==2)return;
+  let[i1,i2]=idxs;
+  [groups[i1],groups[i2]]=[groups[i2],groups[i1]];
+  groups[i1].sel=false;
+  groups[i2].sel=false;
+  unsv();rnd();
+  speakNow(`${i1+1}번과 ${i2+1}번 위치 변경 완료`);
+  log(`#${i1+1}번과 #${i2+1}번 위치 변경 완료`);
 };
 
 $('clearSelBtn').onclick=()=>{
@@ -456,7 +525,6 @@ $('clearSelBtn').onclick=()=>{
 };
 
 const rnd=()=>{
-  sortGroups();
   updMergeBar();
   $('prev').innerHTML='';
   groups.forEach((g,i)=>{
@@ -474,7 +542,7 @@ const rnd=()=>{
     let chkBtn=document.createElement('button');
     chkBtn.type='button';
     chkBtn.className='sbtn-chk'+(g.sel?' on':'');
-    chkBtn.textContent=g.sel?`✔ 선택됨 (${g.imgs.length}장)`:`⬜ 선택 (${g.imgs.length}장)`;
+    chkBtn.textContent=g.sel?`✔ #${i+1} 선택됨 (${g.imgs.length}장)`:`⬜ #${i+1} 선택 (${g.imgs.length}장)`;
     chkBtn.onclick=()=>{
       g.sel=!g.sel;
       rnd();
@@ -518,6 +586,7 @@ const rnd=()=>{
     $('prev').appendChild(d);
   });
 };
+
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
@@ -576,6 +645,8 @@ const fin=async(n,folderLabel)=>{
   log(`${folderLabel} 저장 완료! "다음" 말씀하시면 넘어갑니다`);
   await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
   if(!svd)return;
+  await new Promise(r=>setTimeout(r,350));
+  if(!svd)return;
   let ans=await listenOnce(5);
   if((ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd)doNext(false);
 };
@@ -583,7 +654,6 @@ const fin=async(n,folderLabel)=>{
 $('sBtn').onclick=async()=>{
   if(!groups.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
   stopActiveRec();
-  sortGroups();
   let picked=null;
   if('showDirectoryPicker'in window){
     try{
@@ -596,15 +666,18 @@ $('sBtn').onclick=async()=>{
     }
   }
   let{p,l,c}=inf(),desc=new Array(l,p,c).filter(Boolean).join(', ')||'설정 없음';
-  $('sBtn').disabled=true;$('sBtn').textContent='🔊 "예"라고 말씀하세요...';
+  $('sBtn').disabled=true;$('sBtn').textContent='🔊 안내 중...';
   await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
-  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다');
+  await new Promise(r=>setTimeout(r,350));
+  $('sBtn').textContent='🎤 "예"라고 말씀하세요...';
+  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다 (4초 대기)');
   let voiceYes=false;
   let ans=await listenOnce(4);
   if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
-  if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (단독 우선 → 합침 적은순)\n\n저장할까요?`)){
+  if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (현재 화면 순서대로 저장)\n\n저장할까요?`)){
     $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
   }
+  $('sBtn').textContent='⏳ 파일 생성 및 저장 중...';
   let bs=[];
   for(let i=0;i<groups.length;i++){
     let fn=makeFileName(i);
@@ -645,13 +718,15 @@ $('sBtn').onclick=async()=>{
     }
   }
   for(let it of bs){
+    let url=URL.createObjectURL(it.b);
     let a=document.createElement('a');
-    a.href=URL.createObjectURL(it.b);
+    a.href=url;
     a.download=it.n;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     await new Promise(r=>setTimeout(r,350));
+    URL.revokeObjectURL(url);
   }
   svd=true;
   await fin(bs.length,'Download');
@@ -714,3 +789,5 @@ window.onload=async()=>{
 </script>
 </body>
 </html>
+
+
