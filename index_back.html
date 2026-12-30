@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>현장 사진보드 - 루원시티2차</title>
+<style>
+*{box-sizing:border-box;font-family:sans-serif}
+body{margin:0;padding:12px 12px 120px;background:#f4f6f8}
+.box{max-width:600px;margin:auto;background:#fff;padding:16px;border-radius:12px}
+h1{font-size:1.2rem;margin:0 0 10px;text-align:center;color:#1a365d}
+.hbar{background:#1e293b;color:#fff;padding:9px;border-radius:8px;font-size:.86rem;margin-bottom:10px}
+.tag{background:#38bdf8;color:#000;font-weight:700;padding:2px 6px;border-radius:4px;margin-right:6px}
+.sec{margin-bottom:12px}
+.lbl{font-weight:700;font-size:.88rem;display:block;margin-bottom:4px}
+input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
+.frow{display:flex;gap:6px;align-items:center}
+.ym-in{width:95px !important;text-align:center;font-weight:700;background:#fffbeb;border-color:#f59e0b !important}
+.fmk{padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
+.mmini{padding:9px 11px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.95rem}
+.mmini.on{background:#dc2626}
+.path-preview{margin-top:5px;font-size:.84rem;color:#1d4ed8;font-weight:700;background:#eff6ff;padding:6px 10px;border-radius:6px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer;font-size:.9rem}
+.obtn.act{background:#2563eb;color:#fff;font-weight:700}
+.tbtn{padding:9px 10px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tbtn.act{background:#059669;color:#fff;border-color:#059669}
+.arow,.brow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.brow{grid-template-columns:2.2fr 1fr}
+.fbtn{padding:13px;background:#334155;color:#fff;border-radius:10px;font-weight:700;text-align:center;cursor:pointer}
+.fbtn.cam{background:#0284c7}
+input[type=file]{display:none}
+.mbar{display:flex;gap:6px;align-items:center;margin-top:10px;background:#f5f3ff;border:1px solid #ddd6fe;padding:8px;border-radius:8px}
+.mbtn{flex:1;padding:10px 8px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer}
+.mbtn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
+.mcbtn{padding:10px;background:#e2e8f0;color:#334155;border:none;border-radius:8px;font-weight:700;font-size:.84rem;cursor:pointer}
+#prev{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.pitem{position:relative;border:3px solid #ddd;border-radius:8px;overflow:hidden;background:#fff}
+.pitem.sel{border-color:#7c3aed;box-shadow:0 0 0 2px rgba(124,58,237,.25)}
+.pitem.saved{border-color:#16a34a}
+.pitem img{width:100%;display:block}
+.ptop{position:absolute;top:8px;left:8px;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.sbtn-chk{background:rgba(15,23,42,.82);color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;font-size:.82rem;cursor:pointer}
+.sbtn-chk.on{background:#7c3aed}
+.ubtn{background:#d97706;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;font-size:.82rem;cursor:pointer}
+.badge{background:#16a34a;color:#fff;font-weight:700;padding:4px 8px;border-radius:6px;font-size:.82rem}
+.dbtn{position:absolute;top:8px;right:8px;background:#dc2626;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-weight:700;cursor:pointer}
+.sbtn{padding:15px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700}
+.sbtn.done{background:#475569}
+.rbtn{padding:15px;background:#e2e8f0;border:none;border-radius:10px;font-weight:700}
+#diag{margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;font-size:.82rem;color:#0f172a;text-align:center;font-weight:700}
+.fab-mic{position:fixed;right:0;top:42%;z-index:999;width:36px;padding:14px 4px;background:#7c3aed;color:#fff;border:none;border-radius:14px 0 0 14px;font-size:.85rem;font-weight:700;line-height:1.25;text-align:center;box-shadow:-2px 4px 12px rgba(0,0,0,.28);cursor:pointer;touch-action:none;user-select:none;writing-mode:vertical-rl;text-orientation:upright}
+.fab-mic.on{background:#dc2626}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>현장 사진 보드판 넣기</h1>
+  <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
+  <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
+  <div class="sec">
+    <span class="lbl">기준 연월 (고정유지) 및 층별 폴더</span>
+    <div class="frow">
+      <input type="text" id="ymBase" class="ym-in" placeholder="26년12월" title="직접 바꾸기 전까지 기존 폴더 유지">
+      <input type="text" id="subDir" placeholder="층수 선택 시 자동지정 또는 직접입력">
+      <button type="button" class="fmk" id="mkDirsBtn">📁 층별폴더 생성</button>
+    </div>
+    <div class="path-preview" id="pathView">📂 현재 저장 경로: Download/SK2</div>
+  </div>
+  <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
+  <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
+  <div class="sec"><span class="lbl">피트 번호 / 구역 (내용에 표시)</span>
+    <div class="frow">
+      <b>PIT-</b><input type="text" id="pit" placeholder="번호 입력">
+      <button type="button" class="mmini" id="pitMic" title="피트 번호만 말로 입력">🎤</button>
+      <button type="button" class="tbtn" id="pump">펌프실</button>
+      <button type="button" class="tbtn" id="emptyRm">공실</button>
+    </div>
+  </div>
+  <div class="sec"><span class="lbl">내용</span>
+    <div class="frow">
+      <input type="text" id="cnt" placeholder="작업 내용 입력">
+      <button type="button" class="mmini" id="cntMic" title="내용만 말로 입력">🎤</button>
+    </div>
+  </div>
+  <div class="arow">
+    <label class="fbtn">🖼 앨범 선택<input type="file" id="alb" accept="image/*" multiple></label>
+    <label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
+  </div>
+  <div class="mbar" id="mBar" style="display:none">
+    <button type="button" class="mbtn" id="mergeBtn" disabled>🔗 합칠 사진 2~4장 선택하세요</button>
+    <button type="button" class="mcbtn" id="clearSelBtn">선택해제</button>
+  </div>
+  <div id="prev"></div>
+  <div class="brow">
+    <button type="button" class="sbtn" id="sBtn">💾 한 번에 저장하기</button>
+    <button type="button" class="rbtn" id="rBtn">➡ 다음</button>
+  </div>
+  <div id="diag">진단: 스크립트 로딩 대기 중...</div>
+</div>
+<button type="button" class="fab-mic" id="micBtn">🎤음성</button>
+<script>
+const K='sk2_voice_v11',$=id=>document.getElementById(id);
+const log=m=>{$('diag').textContent='진단: '+m;};
+let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''};
+let activeRec=null,nextGid=1;
+
+const idb=(mode,fn)=>new Promise((res,rej)=>{
+  const req=indexedDB.open('sk2_dir_db',1);
+  req.onupgradeneeded=e=>{
+    const db=e.target.result;
+    if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');
+  };
+  req.onsuccess=e=>{
+    const db=e.target.result;
+    const tx=db.transaction('kv',mode);
+    fn(tx.objectStore('kv'),res,rej);
+  };
+  req.onerror=()=>rej(req.error);
+});
+
+const saveDirHandle=h=>idb('readwrite',(st,res,rej)=>{const r=st.put(h,'sk2_handle');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
+const loadDirHandle=()=>idb('readonly',(st,res,rej)=>{const r=st.get('sk2_handle');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}).catch(()=>null);
+
+const localDateStr=()=>{
+  let d=new Date();
+  let yyyy=d.getFullYear();
+  let mm=String(d.getMonth()+1).padStart(2,'0');
+  let dd=String(d.getDate()).padStart(2,'0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+const defaultYm=()=>{
+  let d=new Date(),yy=String(d.getFullYear()).slice(-2),mm=String(d.getMonth()+1).padStart(2,'0');
+  return `${yy}년${mm}월`;
+};
+
+const getYmPrefix=()=>{
+  let v=($('ymBase').value||'').trim().replace(/[\\/:*?"<>|]/g,'');
+  return v||defaultYm();
+};
+
+const flrCode=f=>({'지하 1층':'B1F','지하 2층':'B2F','지하 3층':'B3F','지하 4층':'B4F'}[f]||'');
+const cleanDir=()=>($('subDir').value||'').trim().replace(/[\\/:*?"<>|]/g,'');
+const updPath=()=>{
+  let sub=cleanDir();
+  $('pathView').textContent=sub?`📂 현재 저장 경로: Download/SK2/${sub}`:'📂 현재 저장 경로: Download/SK2';
+};
+
+const decodeName=raw=>{
+  try{return decodeURIComponent(raw||'').trim();}catch(e){return(raw||'').trim();}
+};
+
+const isFloorSubDir=rawName=>{
+  const n=decodeName(rawName).toUpperCase();
+  return /B[1-4]F/.test(n);
+};
+
+const triggerDummyDownload=async(fileName,text)=>{
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  await new Promise(r=>setTimeout(r,450));
+  URL.revokeObjectURL(url);
+};
+
+const openSK2Dir=async(forceNew=false)=>{
+  if(!forceNew&&!dirH){
+    const saved=await loadDirHandle();
+    if(saved)dirH=saved;
+  }
+  if(!forceNew&&dirH){
+    try{
+      if(dirH.requestPermission){
+        if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
+          if((await dirH.requestPermission({mode:'readwrite'}))!=='granted'){
+            dirH=null;
+          }
+        }
+      }
+      if(dirH){
+        log(`연결된 폴더 = [${decodeName(dirH.name)}]`);
+        return dirH;
+      }
+    }catch(e){
+      dirH=null;
+    }
+  }
+  dirH=await window.showDirectoryPicker({
+    mode:'readwrite',
+    startIn:'downloads'
+  });
+  if(dirH.requestPermission){
+    if((await dirH.queryPermission({mode:'readwrite'}))!=='granted'){
+      await dirH.requestPermission({mode:'readwrite'});
+    }
+  }
+  await saveDirHandle(dirH);
+  log(`새로 연결된 폴더 = [${decodeName(dirH.name)}]`);
+  return dirH;
+};
+
+const getOrCreateDir=async(parentHandle,name)=>{
+  let h;
+  try{
+    h=await parentHandle.getDirectoryHandle(name,{create:false});
+  }catch(e){
+    h=await parentHandle.getDirectoryHandle(name,{create:true});
+  }
+  if(h&&h.requestPermission){
+    try{
+      if((await h.queryPermission({mode:'readwrite'}))!=='granted'){
+        await h.requestPermission({mode:'readwrite'});
+      }
+    }catch(e){}
+  }
+  return h;
+};
+
+const speakNow=txt=>{
+  if(!('speechSynthesis'in window))return;
+  window.speechSynthesis.cancel();
+  setTimeout(()=>{let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;window.speechSynthesis.speak(u);},50);
+};
+
+const speakAsync=txt=>new Promise(res=>{
+  if(!('speechSynthesis'in window))return res();
+  window.speechSynthesis.cancel();
+  let u=new SpeechSynthesisUtterance(txt);u.lang='ko-KR';u.rate=0.8;
+  u.onend=()=>res();u.onerror=()=>res();
+  window.speechSynthesis.speak(u);
+  setTimeout(res,7000);
+});
+
+const stopActiveRec=()=>{
+  if(activeRec){
+    try{activeRec.abort();}catch(e){}
+    activeRec=null;
+  }
+};
+
+const listenOnce=(sec=6)=>new Promise(res=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return res('');
+  stopActiveRec();
+  let rec=new SR(),done=false;
+  activeRec=rec;
+  rec.lang='ko-KR';rec.interimResults=false;rec.maxAlternatives=1;
+  const finish=val=>{
+    if(!done){
+      done=true;
+      if(activeRec===rec)activeRec=null;
+      try{rec.stop();}catch(e){}
+      res(val);
+    }
+  };
+  rec.onresult=e=>finish((e.results[0][0].transcript||'').trim());
+  rec.onerror=()=>finish('');
+  rec.onend=()=>finish('');
+  try{rec.start();setTimeout(()=>finish(''),sec*1000);}catch(e){activeRec=null;res('');}
+});
+
+const selBtn=(grpId,val)=>{
+  document.querySelectorAll(`#${grpId} .obtn`).forEach(b=>b.classList.toggle('act',b.textContent===val));
+};
+
+const mk=(a,el,cb)=>a.forEach(v=>{
+  let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
+  b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
+  el.appendChild(b);
+});
+
+mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
+mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>{
+  flr=v;let fc=flrCode(v);if(fc){$('subDir').value=`${getYmPrefix()}_${fc}`;updPath();}
+});
+
+const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,ymBase:$('ymBase').value,subDir:$('subDir').value,dng,flr,pmp,emp,pit:$('pit').value,cnt:$('cnt').value,lst}));}catch(e){}};
+const unsv=()=>{stopActiveRec();svd=false;$('sBtn').classList.remove('done');$('sBtn').textContent='💾 한 번에 저장하기';};
+const uh=()=>{$('lTxt').textContent=lst.txt;$('pit').placeholder=lst.pit?`직전 완료: ${lst.pit} (새 번호)`:'번호 입력';};
+
+$('ymBase').oninput=()=>{
+  let fc=flrCode(flr);
+  if(fc)$('subDir').value=`${getYmPrefix()}_${fc}`;
+  updPath();sv();
+};
+$('subDir').oninput=()=>{updPath();sv();};
+$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow('펌프실');log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
+$('emptyRm').onclick=()=>{emp=!emp;$('emptyRm').classList.toggle('act',emp);unsv();rnd();sv();speakNow('공실');log('공실: '+(emp?'켜짐':'꺼짐'));};
+new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
+
+const koNumToDigit=s=>{
+  const map={'공':'0','영':'0','일':'1','이':'2','삼':'3','사':'4','오':'5','육':'6','칠':'7','팔':'8','구':'9'};
+  return s.replace(/십([1-9])/g,(_,d)=>'1'+d).replace(/십/g,'10').replace(/[공영일이삼사오육칠팔구]/g,m=>map[m]||m);
+};
+
+$('pitMic').onclick=async()=>{
+  $('pitMic').classList.add('on');$('pitMic').textContent='🔴';
+  log('피트 번호만 말씀하세요 (예: 4 또는 04)');
+  let t=await listenOnce(5);
+  $('pitMic').classList.remove('on');$('pitMic').textContent='🎤';
+  if(!t){log('피트 번호 음성 없음');return;}
+  let num=koNumToDigit(t).replace(/^(?:피트|PIT|pit)\s*(?:번호)?\s*/i,'').replace(/번$/,'').replace(/\s+/g,'');
+  $('pit').value=num;unsv();rnd();sv();speakNow(`피트 ${num}`);log(`피트 번호 입력: ${num}`);
+};
+
+$('cntMic').onclick=async()=>{
+  $('cntMic').classList.add('on');$('cntMic').textContent='🔴';
+  log('작업 내용만 바로 말씀하세요');
+  let t=await listenOnce(7);
+  $('cntMic').classList.remove('on');$('cntMic').textContent='🎤';
+  if(!t){log('내용 음성 없음');return;}
+  let clean=t.replace(/^내용\s*/,'').trim();
+  $('cnt').value=clean;unsv();rnd();sv();speakNow('내용 입력 완료');log(`내용 입력: ${clean}`);
+};
+
+let wasDragged=false;
+$('micBtn').onclick=async()=>{
+  if(wasDragged){wasDragged=false;return;}
+  $('micBtn').classList.add('on');$('micBtn').textContent='🔴듣기';
+  let t=await listenOnce(8);
+  $('micBtn').classList.remove('on');$('micBtn').textContent='🎤음성';
+  if(!t){log('음성이 인식되지 않았습니다');return;}
+  log('인식됨: '+t);
+  let dm=t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
+  if(dm){dng=dm[0].replace(/\s+/g,'');selBtn('dGrp',dng);}
+  let fm=t.match(/지하\s*([1-4])\s*층/);
+  if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${getYmPrefix()}_${flrCode(flr)}`;updPath();}
+  let pm=t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
+  if(pm){$('pit').value=koNumToDigit(pm[1]).replace(/번$/,'');}
+  if(t.includes('펌프실')){pmp=true;$('pump').classList.add('act');}
+  if(t.includes('공실')){emp=true;$('emptyRm').classList.add('act');}
+  let cm=t.match(/내용\s*(.+)/);
+  if(cm)$('cnt').value=cm[1].trim();
+  unsv();rnd();sv();
+  if(t.includes('저장')){$('sBtn').click();return;}
+  if(t.includes('다음')){$('rBtn').click();return;}
+  speakNow('입력 완료');
+};
+const sortGroups=()=>{
+  groups.sort((a,b)=>(a.imgs.length-b.imgs.length)||(a.id-b.id));
+};
+
+const add=fl=>Array.from(fl).forEach(f=>{
+  let r=new FileReader();
+  r.onload=e=>{
+    let im=new Image();
+    im.onload=()=>{
+      groups.push({id:nextGid++,imgs:[im],sel:false});
+      sortGroups();
+      unsv();rnd();
+      let total=groups.reduce((acc,g)=>acc+g.imgs.length,0);
+      log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
+    };
+    im.src=e.target.result;
+  };
+  r.readAsDataURL(f);
+});
+$('alb').onchange=e=>{add(e.target.files);e.target.value='';};
+$('cam').onchange=e=>{add(e.target.files);e.target.value='';};
+
+const inf=()=>{
+  let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
+  let l=new Array(dng,flr).filter(Boolean).join(' ');
+  let c=new Array($('cnt').value.trim(),pmp?'펌프실':'',emp?'공실':'').filter(Boolean).join(' ');
+  let d=localDateStr();
+  return{s,p,pr,l,c,d};
+};
+
+const makeFileName=idx=>{
+  let{p,c}=inf();
+  let fShort=flrCode(flr);
+  let cUnder=c.replace(/\s+/g,'_');
+  return new Array(fShort,p,dng,cUnder,idx+1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g,'')+'.jpg';
+};
+
+const drwSingle=(im,fileName)=>{
+  let c=document.createElement('canvas'),W=1200,H=900;c.width=W;c.height=H;let x=c.getContext('2d');
+  let tr=W/H,ir=im.width/im.height,sx=0,sy=0,sw=im.width,sh=im.height;
+  if(ir>tr){sw=im.height*tr;sx=(im.width-sw)/2;}else{sh=im.width/tr;sy=(im.height-sh)/2;}
+  x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
+  let{s,p,l,c:ct,d}=inf(),bw=350,bh=165,bx=18,by=H-bh-18;
+  x.fillStyle='rgba(255,255,255,.9)';x.fillRect(bx,by,bw,bh);x.strokeStyle='#1e3a8a';x.lineWidth=3;x.strokeRect(bx,by,bw,bh);
+  x.fillStyle='#111';
+  let sFont=s.length>20?13.5:16;
+  x.font=`bold ${sFont}px sans-serif`;
+  x.fillText(s,bx+12,by+25,bw-24);
+  x.fillStyle='#1d4ed8';x.font='bold 18px sans-serif';x.fillText(`위치: ${new Array(l,p).filter(Boolean).join(' / ')||'-'}`,bx+12,by+55,bw-24);
+  x.fillStyle='#111';x.font='16px sans-serif';x.fillText(`내용: ${ct||'-'}`,bx+12,by+85,bw-24);
+  x.fillStyle='#555';x.font='15px sans-serif';x.fillText(`일자: ${d}`,bx+12,by+114,bw-24);
+  x.fillStyle='#334155';x.font='12px sans-serif';x.fillText(`파일: ${fileName}`,bx+12,by+142,bw-24);
+  return c;
+};
+
+const drwGroup=(g,fileName)=>{
+  let list=g.imgs;
+  if(list.length===1)return drwSingle(list[0],fileName);
+  if(list.length===2){
+    let s1=drwSingle(list[0],fileName),s2=drwSingle(list[1],fileName);
+    let c=document.createElement('canvas');c.width=2420;c.height=900;let x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,2420,900);
+    x.drawImage(s1,0,0);x.drawImage(s2,1220,0);
+    return c;
+  }
+  let c=document.createElement('canvas');c.width=2420;c.height=1820;let x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,2420,1820);
+  const pos=[[0,0],[1220,0],[0,920],[1220,920]];
+  list.slice(0,4).forEach((im,idx)=>{
+    let sub=drwSingle(im,fileName);
+    x.drawImage(sub,pos[idx][0],pos[idx][1]);
+  });
+  return c;
+};
+
+const updMergeBar=()=>{
+  if(groups.length<2){
+    $('mBar').style.display='none';
+    return;
+  }
+  $('mBar').style.display='flex';
+  let selGroups=groups.filter(g=>g.sel);
+  let selImgCnt=selGroups.reduce((a,g)=>a+g.imgs.length,0);
+  if(selGroups.length>=2&&selImgCnt>=2&&selImgCnt<=4){
+    $('mergeBtn').disabled=false;
+    $('mergeBtn').textContent=`🔗 선택한 ${selImgCnt}장 하나로 합치기`;
+  }else if(selImgCnt>4){
+    $('mergeBtn').disabled=true;
+    $('mergeBtn').textContent=`⚠️ 최대 4장까지만 합칠 수 있습니다 (현재 ${selImgCnt}장)`;
+  }else{
+    $('mergeBtn').disabled=true;
+    $('mergeBtn').textContent=`🔗 합칠 사진 2~4장 선택 (${selImgCnt}장 선택됨)`;
+  }
+};
+
+$('mergeBtn').onclick=()=>{
+  let selGroups=groups.filter(g=>g.sel);
+  let mergedImgs=[];
+  selGroups.forEach(g=>mergedImgs.push(...g.imgs));
+  if(mergedImgs.length<2||mergedImgs.length>4)return;
+  groups=groups.filter(g=>!g.sel);
+  groups.push({id:nextGid++,imgs:mergedImgs,sel:false});
+  sortGroups();
+  unsv();rnd();
+  log(`${mergedImgs.length}장 합치기 완료 (단독 우선순 자동 정렬됨)`);
+};
+
+$('clearSelBtn').onclick=()=>{
+  groups.forEach(g=>g.sel=false);
+  rnd();
+};
+
+const rnd=()=>{
+  sortGroups();
+  updMergeBar();
+  $('prev').innerHTML='';
+  groups.forEach((g,i)=>{
+    let fn=makeFileName(i);
+    let c=drwGroup(g,fn);
+    let d=document.createElement('div');
+    d.className='pitem'+(g.sel?' sel':'')+(svd?' saved':'');
+    let im=document.createElement('img');
+    im.src=c.toDataURL('image/jpeg',.85);
+    d.appendChild(im);
+
+    let topBar=document.createElement('div');
+    topBar.className='ptop';
+
+    let chkBtn=document.createElement('button');
+    chkBtn.type='button';
+    chkBtn.className='sbtn-chk'+(g.sel?' on':'');
+    chkBtn.textContent=g.sel?`✔ 선택됨 (${g.imgs.length}장)`:`⬜ 선택 (${g.imgs.length}장)`;
+    chkBtn.onclick=()=>{
+      g.sel=!g.sel;
+      rnd();
+    };
+    topBar.appendChild(chkBtn);
+
+    if(g.imgs.length>1){
+      let unBtn=document.createElement('button');
+      unBtn.type='button';
+      unBtn.className='ubtn';
+      unBtn.textContent=`🔓 ${g.imgs.length}장 풀기`;
+      unBtn.onclick=()=>{
+        let split=g.imgs.map(singleIm=>({id:nextGid++,imgs:[singleIm],sel:false}));
+        groups.splice(i,1,...split);
+        sortGroups();
+        unsv();rnd();
+        log('합치기 해제됨');
+      };
+      topBar.appendChild(unBtn);
+    }
+
+    if(svd){
+      let b=document.createElement('span');
+      b.className='badge';
+      b.textContent=`✔ 저장됨 (#${i+1})`;
+      topBar.appendChild(b);
+    }
+
+    d.appendChild(topBar);
+
+    let dl=document.createElement('button');
+    dl.type='button';
+    dl.className='dbtn';
+    dl.textContent='삭제';
+    dl.onclick=()=>{
+      groups.splice(i,1);
+      unsv();rnd();
+      log('항목 삭제됨');
+    };
+    d.appendChild(dl);
+    $('prev').appendChild(d);
+  });
+};
+$('mkDirsBtn').onclick=async()=>{
+  if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
+  try{
+    let picked=await openSK2Dir(true);
+    let pName=decodeName(picked.name);
+    if(isFloorSubDir(pName)){
+      dirH=null;
+      alert(`현재 선택된 폴더가 하위 폴더(${pName})입니다.\n상위 [SK2] 폴더로 이동해서 [이 폴더 사용]을 눌러주세요.`);
+      return;
+    }
+    let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+    let ym=getYmPrefix();
+    subHandles={};
+    let doneList=[];
+    for(let f of new Array('B1F','B2F','B3F','B4F')){
+      let folderName=`${ym}_${f}`;
+      log(`순차 생성 및 권한 요청 중: Download/SK2/${folderName}`);
+      let sh=await getOrCreateDir(sk2Dir,folderName);
+      subHandles[folderName]=sh;
+      let dummyFileName=`${folderName}_폴더생성확인.txt`;
+      let dummyText=`Download/SK2/${folderName} 폴더 생성 및 권한 승인 완료`;
+      let fh=await sh.getFileHandle(dummyFileName,{create:true});
+      let w=await fh.createWritable();
+      await w.write(dummyText);
+      await w.close();
+      await triggerDummyDownload(dummyFileName,dummyText);
+      doneList.push(`Download/SK2/${folderName}`);
+    }
+    sv();
+    alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
+    log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
+  }catch(e){
+    dirH=null;subHandles={};
+    if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);
+  }
+};
+
+const doNext=(silent=false)=>{
+  stopActiveRec();
+  groups=new Array();$('pit').value='';$('cnt').value='';
+  pmp=false;$('pump').classList.remove('act');emp=false;$('emptyRm').classList.remove('act');
+  unsv();uh();rnd();sv();
+  if(!silent){
+    let cur=new Array(dng,flr).filter(Boolean).join(', ');
+    let msg=cur?`현재 위치는 ${cur} 입니다. 다음 위치를 꼭 확인하세요.`:'선택된 위치가 없습니다. 다음 위치를 꼭 확인하세요.';
+    speakNow(msg);log(msg);
+  }
+};
+
+const fin=async(n,folderLabel)=>{
+  let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l,c}=inf();
+  svd=true;
+  $('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}파일)`;
+  lst={txt:`[${folderLabel}] ${new Array(l,p,c).filter(Boolean).join(' ')||'위치미지정'} (${n}파일 · ${t})`,pit:pr||p};
+  uh();rnd();sv();
+  log(`${folderLabel} 저장 완료! "다음" 말씀하시면 넘어갑니다`);
+  await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
+  if(!svd)return;
+  let ans=await listenOnce(5);
+  if((ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd)doNext(false);
+};
+
+$('sBtn').onclick=async()=>{
+  if(!groups.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
+  stopActiveRec();
+  sortGroups();
+  let picked=null;
+  if('showDirectoryPicker'in window){
+    try{
+      picked=await openSK2Dir(false);
+    }catch(e){
+      dirH=null;subHandles={};
+      $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
+      if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
+      return;
+    }
+  }
+  let{p,l,c}=inf(),desc=new Array(l,p,c).filter(Boolean).join(', ')||'설정 없음';
+  $('sBtn').disabled=true;$('sBtn').textContent='🔊 "예"라고 말씀하세요...';
+  await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
+  log('🎤 "예"라고 말씀하시면 즉시 저장됩니다');
+  let voiceYes=false;
+  let ans=await listenOnce(4);
+  if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
+  if(!voiceYes&&!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개 (단독 우선 → 합침 적은순)\n\n저장할까요?`)){
+    $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';log('저장 취소됨');return;
+  }
+  let bs=[];
+  for(let i=0;i<groups.length;i++){
+    let fn=makeFileName(i);
+    let cv=drwGroup(groups[i],fn);
+    let blob=await new Promise(r=>cv.toBlob(b=>r(b),'image/jpeg',.92));
+    bs.push({n:fn,b:blob});
+  }
+  let sub=cleanDir(),folderLabel=sub?`Download/SK2/${sub}`:'Download/SK2';
+  if(picked){
+    try{
+      let pName=decodeName(picked.name);
+      let td;
+      if(isFloorSubDir(pName)){
+        td=picked;
+      }else{
+        let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
+        if(sub){
+          td=subHandles[sub]||await getOrCreateDir(sk2Dir,sub);
+          subHandles[sub]=td;
+        }else{
+          td=sk2Dir;
+        }
+      }
+      for(let it of bs){
+        let f=await td.getFileHandle(it.n,{create:true});
+        let w=await f.createWritable();
+        await w.write(it.b);
+        await w.close();
+      }
+      svd=true;
+      await fin(bs.length,folderLabel);
+      return;
+    }catch(e){
+      dirH=null;
+      alert('폴더 저장 오류: '+e.message);
+      $('sBtn').disabled=false;$('sBtn').textContent='💾 한 번에 저장하기';
+      return;
+    }
+  }
+  for(let it of bs){
+    let a=document.createElement('a');
+    a.href=URL.createObjectURL(it.b);
+    a.download=it.n;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    await new Promise(r=>setTimeout(r,350));
+  }
+  svd=true;
+  await fin(bs.length,'Download');
+};
+
+$('rBtn').onclick=()=>{
+  if(groups.length>0&&!svd){
+    if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
+  }
+  doNext(false);
+};
+
+(()=>{
+  const btn=$('micBtn');let sx=0,sy=0,bx=0,by=0;
+  const savedPos=localStorage.getItem('sk2_fab_pos_v2');
+  if(savedPos){try{let p=JSON.parse(savedPos);btn.style.left=p.x+'px';btn.style.top=p.y+'px';btn.style.right='auto';btn.style.bottom='auto';}catch(e){}}
+  btn.addEventListener('pointerdown',e=>{
+    sx=e.clientX;sy=e.clientY;const r=btn.getBoundingClientRect();bx=r.left;by=r.top;wasDragged=false;
+    btn.setPointerCapture(e.pointerId);
+  });
+  btn.addEventListener('pointermove',e=>{
+    if(!btn.hasPointerCapture(e.pointerId))return;
+    let dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.abs(dx)>6||Math.abs(dy)>6)wasDragged=true;
+    if(wasDragged){
+      let nx=Math.max(0,Math.min(window.innerWidth-btn.offsetWidth,bx+dx));
+      let ny=Math.max(0,Math.min(window.innerHeight-btn.offsetHeight,by+dy));
+      btn.style.left=nx+'px';btn.style.top=ny+'px';btn.style.right='auto';btn.style.bottom='auto';
+    }
+  });
+  btn.addEventListener('pointerup',e=>{
+    if(btn.hasPointerCapture(e.pointerId))btn.releasePointerCapture(e.pointerId);
+    if(wasDragged)localStorage.setItem('sk2_fab_pos_v2',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
+  });
+})();
+
+window.onload=async()=>{
+  let r=localStorage.getItem(K);
+  if(r){
+    try{
+      let o=JSON.parse(r);
+      if(o.site)$('site').value=o.site;
+      if(o.ymBase)$('ymBase').value=o.ymBase;
+      if(o.subDir)$('subDir').value=o.subDir;
+      if(o.dng){dng=o.dng;selBtn('dGrp',dng);}
+      if(o.flr){flr=o.flr;selBtn('fGrp',flr);}
+      if(o.pmp){pmp=true;$('pump').classList.add('act');}
+      if(o.emp){emp=true;$('emptyRm').classList.add('act');}
+      if(o.pit)$('pit').value=o.pit;
+      if(o.cnt)$('cnt').value=o.cnt;
+      if(o.lst){lst=o.lst;uh();}
+    }catch(e){}
+  }
+  if(!$('ymBase').value)$('ymBase').value=defaultYm();
+  const savedH=await loadDirHandle();
+  if(savedH)dirH=savedH;
+  updPath();
+  log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
+};
+</script>
+</body>
+</html>
