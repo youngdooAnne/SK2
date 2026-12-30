@@ -15,19 +15,22 @@ body{margin:0;padding:12px 12px 130px;background:#f4f6f8}
 .tag{background:#38bdf8;color:#000;font-weight:700;padding:2px 6px;border-radius:4px;margin-right:6px}
 .sec{margin-bottom:12px}
 .lbl{font-weight:700;font-size:.88rem;display:block;margin-bottom:4px}
+.lbl-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;gap:6px}
+.lbl-row .lbl{margin-bottom:0}
+.lbl-btns{display:flex;gap:5px}
 input[type=text]{width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:1rem}
 .frow{display:flex;gap:6px;align-items:center}
 .ym-in{width:95px !important;text-align:center;font-weight:700;background:#fffbeb;border-color:#f59e0b !important}
 .fmk{padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
 .mmini{padding:9px 11px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.95rem}
 .mmini.on{background:#dc2626}
-.map-btn{padding:9px 10px;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.85rem}
+.map-btn{padding:9px 12px;border:1px solid #0369a1;background:#0369a1;color:#fff;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.88rem}
 .path-preview{margin-top:5px;font-size:.84rem;color:#1d4ed8;font-weight:700;background:#eff6ff;padding:7px 10px;border-radius:6px;line-height:1.4;word-break:break-all}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 .obtn{padding:9px 4px;border:1px solid #d0d7de;background:#fff;border-radius:8px;cursor:pointer;font-size:.9rem}
 .obtn.act{background:#2563eb;color:#fff;font-weight:700}
-.tbtn{padding:9px 8px;border:1px solid #d0d7de;background:#f8fafc;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.86rem}
+.tbtn{padding:5px 10px;border:1px solid #d0d7de;background:#f8fafc;border-radius:7px;font-weight:700;white-space:nowrap;cursor:pointer;font-size:.82rem}
 .tbtn.act{background:#059669;color:#fff;border-color:#059669}
 .arow{display:grid;grid-template-columns:1fr 2.6fr;gap:8px;margin-top:12px}
 .brow{display:grid;grid-template-columns:2.2fr 1fr;gap:8px;margin-top:12px}
@@ -98,16 +101,21 @@ input[type=file]{display:none}
   </div>
   <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
   <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
-  <div class="sec"><span class="lbl">피트 번호 / 구역 (내용에 표시)</span>
+  <div class="sec"><span class="lbl">피트 번호</span>
     <div class="frow">
       <b>PIT-</b><input type="text" id="pit" placeholder="번호 입력">
       <button type="button" class="mmini" id="pitMic" title="피트 번호만 말로 입력">🎤</button>
-      <button type="button" class="map-btn" id="openMapBtn">🗺️ 배치도</button>
-      <button type="button" class="tbtn" id="pump">펌프실</button>
-      <button type="button" class="tbtn" id="emptyRm">공실</button>
+      <button type="button" class="map-btn" id="openMapBtn">배치도</button>
     </div>
   </div>
-  <div class="sec"><span class="lbl">내용</span>
+  <div class="sec">
+    <div class="lbl-row">
+      <span class="lbl">내용 / 구역 (보드판 내용에 표시)</span>
+      <div class="lbl-btns">
+        <button type="button" class="tbtn" id="pump">배수펌프</button>
+        <button type="button" class="tbtn" id="emptyRm">공실</button>
+      </div>
+    </div>
     <div class="frow">
       <input type="text" id="cnt" placeholder="작업 내용 입력">
       <button type="button" class="mmini" id="cntMic" title="내용만 말로 입력">🎤</button>
@@ -137,7 +145,7 @@ input[type=file]{display:none}
       <h2>⚙️ 환경설정 · 층별 피트 배치도 등록</h2>
       <button type="button" class="xbtn" id="closeCfgBtn">✖ 닫기</button>
     </div>
-    <div style="font-size:.82rem;color:#475569;margin-bottom:10px">각 층의 피트 번호 배치도 사진을 등록해 두면 촬영 중 [🗺️ 배치도] 버튼으로 바로 확대해서 볼 수 있습니다.</div>
+    <div style="font-size:.82rem;color:#475569;margin-bottom:10px">각 층의 피트 번호 배치도 사진을 등록해 두면 촬영 중 [배치도] 버튼으로 바로 확대해서 볼 수 있습니다.</div>
     <div id="cfgList"></div>
   </div>
 </div>
@@ -517,7 +525,6 @@ $('closeMapBtn').onclick=()=>{
   if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
   mImg=null;
 };
-
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
@@ -539,7 +546,7 @@ $('ymBase').oninput=()=>{
   updPath();sv();
 };
 $('subDir').oninput=()=>{updPath();sv();};
-$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow('펌프실');log('펌프실: '+(pmp?'켜짐':'꺼짐'));};
+$('pump').onclick=()=>{pmp=!pmp;$('pump').classList.toggle('act',pmp);unsv();rnd();sv();speakNow('배수펌프');log('배수펌프: '+(pmp?'켜짐':'꺼짐'));};
 $('emptyRm').onclick=()=>{emp=!emp;$('emptyRm').classList.toggle('act',emp);unsv();rnd();sv();speakNow('공실');log('공실: '+(emp?'켜짐':'꺼짐'));};
 new Array('site','pit','cnt').forEach(i=>$(i).oninput=()=>{unsv();rnd();sv();});
 
@@ -582,7 +589,7 @@ $('micBtn').onclick=async()=>{
   if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${getYmPrefix()}_${flrCode(flr)}`;updPath();}
   let pm=t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
   if(pm){$('pit').value=koNumToDigit(pm[1]).replace(/번$/,'');}
-  if(t.includes('펌프실')){pmp=true;$('pump').classList.add('act');}
+  if(t.includes('배수펌프')||t.includes('펌프실')){pmp=true;$('pump').classList.add('act');}
   if(t.includes('공실')){emp=true;$('emptyRm').classList.add('act');}
   let cm=t.match(/내용\s*(.+)/);
   if(cm)$('cnt').value=cm[1].trim();
@@ -624,11 +631,10 @@ const add=fl=>Array.from(fl).forEach(f=>{
 $('alb').onchange=e=>{add(e.target.files);e.target.value='';};
 $('cam').onchange=e=>{add(e.target.files);e.target.value='';};
 
-
 const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
   let l=new Array(dng,flr).filter(Boolean).join(' ');
-  let c=new Array($('cnt').value.trim(),pmp?'펌프실':'',emp?'공실':'').filter(Boolean).join(' ');
+  let c=new Array($('cnt').value.trim(),pmp?'배수펌프':'',emp?'공실':'').filter(Boolean).join(' ');
   let d=localDateStr();
   return{s,p,pr,l,c,d};
 };
@@ -1004,7 +1010,6 @@ window.onload=async()=>{
 </script>
 </body>
 </html>
-
 
 
 
