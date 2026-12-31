@@ -85,7 +85,6 @@ input[type=file]{display:none}
 .map-hint{background:rgba(15,23,42,.85);color:#e2e8f0;text-align:center;font-size:.78rem;padding:6px}
 </style>
 </head>
-
 <body>
 <div class="box">
   <div class="top-hdr">
@@ -170,11 +169,12 @@ input[type=file]{display:none}
   <div class="map-stage" id="mapStage"></div>
   <div class="map-hint">두 손가락으로 확대/축소 · 한 손가락으로 이동 · 더블탭 초기화</div>
 </div>
+
 <script>
 const K='sk2_voice_v11',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
-let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''},pitHist={};
-let activeRec=null,nextGid=1,rawBackupDirH=null;
+let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},rawBackupHandles={},lst={txt:'아직 저장 내역 없음',pit:''},pitHist={};
+let activeRec=null,nextGid=1;
 
 const idb=(mode,fn)=>new Promise((res,rej)=>{
   const req=indexedDB.open('sk2_dir_db',1);
@@ -279,7 +279,6 @@ const renderPitLog=()=>{
   const arr=Array.isArray(pitHist[flr])?pitHist[flr]:[];
   box.textContent=arr.length?`${flr} : ${arr.join(', ')}`:`${flr} : 아직 저장된 피트 번호 없음`;
 };
-
 const decodeName=raw=>{
   try{return decodeURIComponent(raw||'').trim();}catch(e){return(raw||'').trim();}
 };
@@ -416,7 +415,6 @@ const loadFloorPitFile=async floorName=>{
     }
   }catch(e){}
 };
-
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
@@ -424,7 +422,7 @@ const speakNow=txt=>{
 };
 
 const speakOneChunk=chunk=>new Promise(res=>{
-  const estMs=Math.min(5000,Math.max(900,chunk.length*115));
+  const estMs=Math.min(5000,Math.max(1000,chunk.length*125));
   let u=new SpeechSynthesisUtterance(chunk);
   u.lang='ko-KR';u.rate=0.92;
   let started=false,settled=false,startTs=0,pollId=null,hardTimer=null;
@@ -442,7 +440,7 @@ const speakOneChunk=chunk=>new Promise(res=>{
   pollId=setInterval(()=>{
     if(!started)return;
     const elapsed=Date.now()-startTs;
-    if(!window.speechSynthesis.speaking&&elapsed>=Math.min(estMs*0.65,1200)){
+    if(!window.speechSynthesis.speaking&&elapsed>=Math.min(estMs*0.75,1400)){
       finish();
     }
   },100);
@@ -451,13 +449,13 @@ const speakOneChunk=chunk=>new Promise(res=>{
 const speakAsync=async txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
-  await new Promise(r=>setTimeout(r,80));
+  await new Promise(r=>setTimeout(r,100));
   const chunks=txt.split(/[,.?!]+/).map(s=>s.trim()).filter(Boolean);
   if(!chunks.length)return;
   for(const ch of chunks){
     await speakOneChunk(ch);
   }
-  await new Promise(r=>setTimeout(r,400));
+  await new Promise(r=>setTimeout(r,550));
 };
 
 const stopActiveRec=()=>{
@@ -467,13 +465,15 @@ const stopActiveRec=()=>{
   }
 };
 
-const listenOnce=(sec=5)=>new Promise(res=>{
+const listenOnce=(sec=5,quickWords=null)=>new Promise(res=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return res('');
   stopActiveRec();
   let rec=new SR(),done=false,got='';
   activeRec=rec;
-  rec.lang='ko-KR';rec.interimResults=false;rec.maxAlternatives=1;
+  rec.lang='ko-KR';
+  rec.interimResults=!!quickWords;
+  rec.maxAlternatives=1;
   const finish=val=>{
     if(!done){
       done=true;
@@ -484,9 +484,21 @@ const listenOnce=(sec=5)=>new Promise(res=>{
   };
   const timer=setTimeout(()=>finish(got),sec*1000);
   rec.onresult=e=>{
-    got=(e.results[0][0].transcript||'').trim();
-    clearTimeout(timer);
-    finish(got);
+    let full='';
+    for(let i=0;i<e.results.length;i++){
+      full+=e.results[i][0].transcript||'';
+    }
+    got=full.trim();
+    const isFinal=e.results[e.results.length-1].isFinal;
+    if(quickWords&&quickWords.some(w=>got.includes(w))){
+      clearTimeout(timer);
+      finish(got);
+      return;
+    }
+    if(isFinal){
+      clearTimeout(timer);
+      finish(got);
+    }
   };
   rec.onerror=()=>{clearTimeout(timer);finish(got);};
   rec.onend=()=>{clearTimeout(timer);finish(got);};
@@ -665,7 +677,6 @@ $('closeMapBtn').onclick=()=>{
   if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
   mImg=null;
 };
-
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
@@ -762,20 +773,38 @@ const saveOriginalBackup=async file=>{
     let d=new Date();
     let ts=`${localDateStr()}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}${String(d.getSeconds()).padStart(2,'0')}_${rawSeq++}`;
     let rawName=`${ts}_원본.jpg`;
+    let fc=flrCode(flr);
+    let sub=fc?`${getYmPrefix()}_${fc}`:cleanDir();
+    if(sub&&rawBackupHandles[sub]){
+      let fh=await rawBackupHandles[sub].getFileHandle(rawName,{create:true});
+      let w=await fh.createWritable();
+      await w.write(file);
+      await w.close();
+      return `Download/SK2/${sub}/원본백업`;
+    }
     if(!dirH){
       const saved=await loadDirHandle();
       if(saved)dirH=saved;
     }
     if(dirH&&dirH.queryPermission&&(await dirH.queryPermission({mode:'readwrite'}))==='granted'){
       let pName=decodeName(dirH.name);
-      if(!isFloorSubDir(pName)){
-        let sk2Dir=pName.toLowerCase()==='sk2'?dirH:await getOrCreateDir(dirH,'SK2');
-        if(!rawBackupDirH)rawBackupDirH=await getOrCreateDir(sk2Dir,'원본백업');
-        let fh=await rawBackupDirH.getFileHandle(rawName,{create:true});
+      if(isFloorSubDir(pName)){
+        let bDir=await getOrCreateDir(dirH,'원본백업');
+        let fh=await bDir.getFileHandle(rawName,{create:true});
         let w=await fh.createWritable();
         await w.write(file);
         await w.close();
-        return 'Download/SK2/원본백업';
+        return `Download/SK2/${pName}/원본백업`;
+      }else{
+        let sk2Dir=pName.toLowerCase()==='sk2'?dirH:await getOrCreateDir(dirH,'SK2');
+        let baseDir=sub?await getOrCreateDir(sk2Dir,sub):sk2Dir;
+        let bDir=await getOrCreateDir(baseDir,'원본백업');
+        if(sub)rawBackupHandles[sub]=bDir;
+        let fh=await bDir.getFileHandle(rawName,{create:true});
+        let w=await fh.createWritable();
+        await w.write(file);
+        await w.close();
+        return sub?`Download/SK2/${sub}/원본백업`:'Download/SK2/원본백업';
       }
     }
     let url=URL.createObjectURL(file);
@@ -1001,26 +1030,29 @@ $('mkDirsBtn').onclick=async()=>{
     let sk2Dir=pName.toLowerCase()==='sk2'?picked:await getOrCreateDir(picked,'SK2');
     let ym=getYmPrefix();
     subHandles={};
+    rawBackupHandles={};
     let doneList=[];
     for(let f of new Array('B1F','B2F','B3F','B4F')){
       let folderName=`${ym}_${f}`;
-      log(`순차 생성 및 권한 요청 중: Download/SK2/${folderName}`);
+      log(`폴더 확인 및 권한 요청 중: Download/SK2/${folderName}/원본백업`);
       let sh=await getOrCreateDir(sk2Dir,folderName);
       subHandles[folderName]=sh;
+      let bh=await getOrCreateDir(sh,'원본백업');
+      rawBackupHandles[folderName]=bh;
       let dummyFileName=`${folderName}_폴더생성확인.txt`;
-      let dummyText=`Download/SK2/${folderName} 폴더 생성 및 권한 승인 완료`;
+      let dummyText=`Download/SK2/${folderName} 및 원본백업 폴더 준비 완료`;
       let fh=await sh.getFileHandle(dummyFileName,{create:true});
       let w=await fh.createWritable();
       await w.write(dummyText);
       await w.close();
       await triggerDummyDownload(dummyFileName,dummyText);
-      doneList.push(`Download/SK2/${folderName}`);
+      doneList.push(`Download/SK2/${folderName}/원본백업`);
     }
     sv();
-    alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
-    log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
+    alert(`Download/SK2 아래에 다음 4개 층별 폴더 및 원본백업 폴더 준비가 완료되었습니다 (기존 파일 유지):\n\n${doneList.join('\n')}`);
+    log(`Download/SK2 하위 4개 폴더 및 원본백업 준비 완료`);
   }catch(e){
-    dirH=null;subHandles={};
+    dirH=null;subHandles={};rawBackupHandles={};
     if(e.name!=='AbortError')alert('폴더 생성 오류: '+e.message);
   }
 };
@@ -1055,18 +1087,17 @@ const fin=async(n,folderLabel,targetDir=null)=>{
   $('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}파일)`;
   lst={txt:`[${folderLabel}] ${new Array(l,p,c).filter(Boolean).join(' ')||'위치미지정'} (${n}파일 · ${t})`,pit:pr||p};
   uh();rnd();sv();
-  log(`${folderLabel} 저장 완료! 멘트 후 "계속" 또는 "예"라고 말씀하세요`);
-  await speakAsync('저장 완료. 계속 하시겠습니까?');
+  log(`${folderLabel} 저장 완료! 멘트가 끝난 뒤 "계속" 또는 "예"라고 말씀하세요`);
+  await speakAsync('저장 완료, 계속 하시겠습니까?');
   if(!svd)return;
-  log('🔴 지금 말씀하세요! ("계속" 또는 "예")');
-  let ans=await listenOnce(5);
-  if((ans.includes('계속')||ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd){
+  log('🔴 지금 말씀하세요! ("계속" / "예" / "네" / "다음")');
+  let ans=await listenOnce(5,['계속','다음','예','네','응','어']);
+  if((ans.includes('계속')||ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응')||ans.includes('어'))&&svd){
     doNext(false);
   }else if(svd){
     log(`${folderLabel} 저장 완료 (대기 중 · 다음 버튼을 누르세요)`);
   }
 };
-
 $('sBtn').onclick=async()=>{
   if(!groups.length){log('사진 없음');return alert('사진을 먼저 추가하세요.');}
   stopActiveRec();
@@ -1075,7 +1106,7 @@ $('sBtn').onclick=async()=>{
     try{
       picked=await openSK2Dir(false);
     }catch(e){
-      dirH=null;subHandles={};
+      dirH=null;subHandles={};rawBackupHandles={};
       $('sBtn').disabled=false;$('sBtn').textContent='💾 저장';
       if(e.name!=='AbortError')alert('폴더 선택 오류: '+e.message);
       return;
@@ -1089,7 +1120,7 @@ $('sBtn').onclick=async()=>{
   $('sBtn').textContent='🔴 지금 "예"라고 말씀하세요!';
   log('🔴 지금 말씀하세요! ("예" / "네" / "저장")');
   let voiceYes=false;
-  let ans=await listenOnce(4.5);
+  let ans=await listenOnce(4.5,['예','네','저장','응','어']);
   if(ans.includes('예')||ans.includes('네')||ans.includes('저장')||ans.includes('응')||ans.includes('어'))voiceYes=true;
   if(!voiceYes){
     if(!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l,p).filter(Boolean).join(' ')||'미지정'}\n• 내용: ${c||'미입력'}\n• 저장 파일 수: ${groups.length}개\n\n저장할까요?`)){
@@ -1152,7 +1183,6 @@ $('sBtn').onclick=async()=>{
   svd=true;
   await fin(bs.length,'Download',null);
 };
-
 $('rBtn').onclick=()=>{
   if(groups.length>0&&!svd){
     if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
