@@ -1152,5 +1152,76 @@ $('sBtn').onclick=async()=>{
   svd=true;
   await fin(bs.length,'Download',null);
 };
+  $('rBtn').onclick=()=>{
+  if(groups.length>0&&!svd){
+    if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
+  }
+  doNext(false);
+};
+
+(()=>{
+  const btn=$('micBtn');let sx=0,sy=0,bx=0,by=0;
+  const savedPos=localStorage.getItem('sk2_fab_pos_v2');
+  if(savedPos){try{let p=JSON.parse(savedPos);btn.style.left=p.x+'px';btn.style.top=p.y+'px';btn.style.right='auto';btn.style.bottom='auto';}catch(e){}}
+  btn.addEventListener('pointerdown',e=>{
+    sx=e.clientX;sy=e.clientY;const r=btn.getBoundingClientRect();bx=r.left;by=r.top;wasDragged=false;
+    btn.setPointerCapture(e.pointerId);
+  });
+  btn.addEventListener('pointermove',e=>{
+    if(!btn.hasPointerCapture(e.pointerId))return;
+    let dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.abs(dx)>6||Math.abs(dy)>6)wasDragged=true;
+    if(wasDragged){
+      let nx=Math.max(0,Math.min(window.innerWidth-btn.offsetWidth,bx+dx));
+      let ny=Math.max(0,Math.min(window.innerHeight-btn.offsetHeight,by+dy));
+      btn.style.left=nx+'px';btn.style.top=ny+'px';btn.style.right='auto';btn.style.bottom='auto';
+    }
+  });
+  btn.addEventListener('pointerup',e=>{
+    if(btn.hasPointerCapture(e.pointerId))btn.releasePointerCapture(e.pointerId);
+    if(wasDragged)localStorage.setItem('sk2_fab_pos_v2',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
+  });
+})();
+
+window.onload=async()=>{
+  let r=localStorage.getItem(K);
+  if(r){
+    try{
+      let o=JSON.parse(r);
+      if(o.site)$('site').value=o.site;
+      if(o.ymBase)$('ymBase').value=o.ymBase;
+      if(o.subDir)$('subDir').value=o.subDir;
+      if(o.dng){dng=o.dng;selBtn('dGrp',dng);}
+      if(o.flr){flr=o.flr;selBtn('fGrp',flr);}
+      if(o.pmp){pmp=true;$('pump').classList.add('act');}
+      if(o.emp){emp=true;$('emptyRm').classList.add('act');}
+      if(o.pit)$('pit').value=o.pit;
+      if(o.cnt)$('cnt').value=o.cnt;
+      if(o.lst){lst=o.lst;uh();}
+      if(o.pitHist&&typeof o.pitHist==='object')pitHist=o.pitHist;
+    }catch(e){}
+  }
+  if(!$('ymBase').value)$('ymBase').value=defaultYm();
+  const savedH=await loadDirHandle();
+  if(savedH)dirH=savedH;
+  if(flr)await loadFloorPitFile(flr);
+  const restored=await loadDraftGroups();
+  if(restored.length){
+    groups=restored;
+    nextGid=groups.reduce((m,g)=>Math.max(m,g.id),0)+1;
+    rnd();
+  }
+  updPath();
+  renderPitLog();
+  if(restored.length){
+    log(`이전 작업 사진 ${restored.length}건 자동 복구됨 · 준비 완료`);
+  }else{
+    log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
+  }
+};
+</script>
+</body>
+</html>
+
 
 
