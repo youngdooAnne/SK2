@@ -85,6 +85,7 @@ input[type=file]{display:none}
 .map-hint{background:rgba(15,23,42,.85);color:#e2e8f0;text-align:center;font-size:.78rem;padding:6px}
 </style>
 </head>
+
 <body>
 <div class="box">
   <div class="top-hdr">
@@ -495,7 +496,6 @@ const listenOnce=(sec=5)=>new Promise(res=>{
 const selBtn=(grpId,val)=>{
   document.querySelectorAll(`#${grpId} .obtn`).forEach(b=>b.classList.toggle('act',b.textContent===val));
 };
-
 const FLOOR_MAPS=[
   {fc:'B1F',label:'지하 1층'},
   {fc:'B2F',label:'지하 2층'},
@@ -665,7 +665,6 @@ $('closeMapBtn').onclick=()=>{
   if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
   mImg=null;
 };
-
 
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
@@ -988,6 +987,7 @@ const rnd=()=>{
     $('prev').appendChild(d);
   });
 };
+
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
@@ -1152,7 +1152,8 @@ $('sBtn').onclick=async()=>{
   svd=true;
   await fin(bs.length,'Download',null);
 };
-  $('rBtn').onclick=()=>{
+
+$('rBtn').onclick=()=>{
   if(groups.length>0&&!svd){
     if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
   }
@@ -1222,6 +1223,3 @@ window.onload=async()=>{
 </script>
 </body>
 </html>
-
-
-
