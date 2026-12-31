@@ -353,6 +353,69 @@ const getOrCreateDir=async(parentHandle,name)=>{
   }
   return h;
 };
+
+const resolveFloorDirHandle=async(floorName,createIfMissing=false)=>{
+  let fc=flrCode(floorName);
+  if(!fc)return null;
+  let sub=`${getYmPrefix()}_${fc}`;
+  if(subHandles[sub])return subHandles[sub];
+  if(!dirH){
+    const saved=await loadDirHandle();
+    if(saved)dirH=saved;
+  }
+  if(!dirH||!dirH.queryPermission)return null;
+  if((await dirH.queryPermission({mode:'readwrite'}))!=='granted')return null;
+  let pName=decodeName(dirH.name);
+  if(isFloorSubDir(pName)){
+    return pName.toUpperCase().includes(fc)?dirH:null;
+  }
+  let sk2Dir=pName.toLowerCase()==='sk2'?dirH:await getOrCreateDir(dirH,'SK2');
+  let sh=createIfMissing?await getOrCreateDir(sk2Dir,sub):await sk2Dir.getDirectoryHandle(sub,{create:false});
+  subHandles[sub]=sh;
+  return sh;
+};
+
+const writeFloorPitFile=async(floorName,targetDir=null)=>{
+  try{
+    if(!floorName)return;
+    let td=targetDir||await resolveFloorDirHandle(floorName,true);
+    if(!td)return;
+    let arr=Array.isArray(pitHist[floorName])?pitHist[floorName]:[];
+    let payload={
+      floor:floorName,
+      updatedAt:new Date().toISOString(),
+      summary:`${floorName} : ${arr.join(', ')}`,
+      pits:arr
+    };
+    let fh=await td.getFileHandle('_완료피트기록.json',{create:true});
+    let w=await fh.createWritable();
+    await w.write(JSON.stringify(payload,null,2));
+    await w.close();
+  }catch(e){}
+};
+
+const loadFloorPitFile=async floorName=>{
+  try{
+    if(!floorName)return;
+    let td=await resolveFloorDirHandle(floorName,false);
+    if(!td)return;
+    let fh=await td.getFileHandle('_완료피트기록.json',{create:false});
+    let file=await fh.getFile();
+    let data=JSON.parse(await file.text());
+    if(data&&Array.isArray(data.pits)){
+      let cur=Array.isArray(pitHist[floorName])?pitHist[floorName]:[];
+      let merged=[...data.pits];
+      cur.forEach(p=>{
+        merged=merged.filter(x=>x!==p);
+        merged.push(p);
+      });
+      pitHist[floorName]=merged;
+      renderPitLog();
+      sv();
+    }
+  }catch(e){}
+};
+
 const speakNow=txt=>{
   if(!('speechSynthesis'in window))return;
   window.speechSynthesis.cancel();
@@ -498,9 +561,12 @@ $('cfgBtn').onclick=async()=>{
   $('cfgModal').style.display='flex';
 };
 $('closeCfgBtn').onclick=()=>{$('cfgModal').style.display='none';};
-$('resetPitHistBtn').onclick=()=>{
+$('resetPitHistBtn').onclick=async()=>{
   if(!confirm('모든 층의 촬영 완료 피트 번호 누적 기록을 초기화할까요?'))return;
   pitHist={};
+  for(const item of FLOOR_MAPS){
+    await writeFloorPitFile(item.label,null);
+  }
   renderPitLog();
   sv();
   log('층별 촬영 완료 피트 기록이 초기화되었습니다');
@@ -599,6 +665,8 @@ $('closeMapBtn').onclick=()=>{
   if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
   mImg=null;
 };
+
+
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
@@ -606,9 +674,10 @@ const mk=(a,el,cb)=>a.forEach(v=>{
 });
 
 mk(new Array('101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'),$('dGrp'),v=>dng=v);
-mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),v=>{
+mk(new Array('지하 1층','지하 2층','지하 3층','지하 4층'),$('fGrp'),async v=>{
   flr=v;let fc=flrCode(v);if(fc){$('subDir').value=`${getYmPrefix()}_${fc}`;updPath();}
   renderPitLog();
+  await loadFloorPitFile(v);
 });
 
 const sv=()=>{try{localStorage.setItem(K,JSON.stringify({site:$('site').value,ymBase:$('ymBase').value,subDir:$('subDir').value,dng,flr,pmp,emp,pit:$('pit').value,cnt:$('cnt').value,lst,pitHist}));}catch(e){}};
@@ -661,7 +730,7 @@ $('micBtn').onclick=async()=>{
   let dm=t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
   if(dm){dng=dm[0].replace(/\s+/g,'');selBtn('dGrp',dng);}
   let fm=t.match(/지하\s*([1-4])\s*층/);
-  if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${getYmPrefix()}_${flrCode(flr)}`;updPath();renderPitLog();}
+  if(fm){flr=`지하 ${fm[1]}층`;selBtn('fGrp',flr);$('subDir').value=`${getYmPrefix()}_${flrCode(flr)}`;updPath();renderPitLog();await loadFloorPitFile(flr);}
   let pm=t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
   if(pm){$('pit').value=koNumToDigit(pm[1]).replace(/번$/,'');}
   if(t.includes('배수펌프')||t.includes('펌프실')){pmp=true;$('pump').classList.add('act');}
@@ -670,7 +739,7 @@ $('micBtn').onclick=async()=>{
   if(cm)$('cnt').value=cm[1].trim();
   unsv();rnd();sv();
   if(t.includes('저장')){$('sBtn').click();return;}
-  if(t.includes('다음')){$('rBtn').click();return;}
+  if(t.includes('다음')||t.includes('계속')){$('rBtn').click();return;}
   speakNow('입력 완료');
 };
 
@@ -739,7 +808,6 @@ const add=(fl,isCamera=false)=>Array.from(fl).forEach(async f=>{
 });
 $('alb').onchange=e=>{add(e.target.files,false);e.target.value='';};
 $('cam').onchange=e=>{add(e.target.files,true);e.target.value='';};
-
 const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
   let l=new Array(dng,flr).filter(Boolean).join(' ');
@@ -920,7 +988,6 @@ const rnd=()=>{
     $('prev').appendChild(d);
   });
 };
-
 $('mkDirsBtn').onclick=async()=>{
   if(!('showDirectoryPicker'in window))return alert('크롬 브라우저에서만 지원됩니다.');
   try{
@@ -958,12 +1025,13 @@ $('mkDirsBtn').onclick=async()=>{
   }
 };
 
-const recordPitDone=(floorName,pitNum)=>{
+const recordPitDone=async(floorName,pitNum,targetDir=null)=>{
   if(!floorName||!pitNum)return;
   if(!Array.isArray(pitHist[floorName]))pitHist[floorName]=[];
   pitHist[floorName]=pitHist[floorName].filter(x=>x!==pitNum);
   pitHist[floorName].push(pitNum);
   renderPitLog();
+  await writeFloorPitFile(floorName,targetDir);
 };
 
 const doNext=(silent=false)=>{
@@ -980,19 +1048,19 @@ const doNext=(silent=false)=>{
   }
 };
 
-const fin=async(n,folderLabel)=>{
+const fin=async(n,folderLabel,targetDir=null)=>{
   let d=new Date(),t=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,{p,pr,l,c}=inf();
   svd=true;
-  if(flr&&pr)recordPitDone(flr,pr);
+  if(flr&&pr)await recordPitDone(flr,pr,targetDir);
   $('sBtn').disabled=false;$('sBtn').classList.add('done');$('sBtn').textContent=`✅ 저장 완료 (${t} / ${n}파일)`;
   lst={txt:`[${folderLabel}] ${new Array(l,p,c).filter(Boolean).join(' ')||'위치미지정'} (${n}파일 · ${t})`,pit:pr||p};
   uh();rnd();sv();
-  log(`${folderLabel} 저장 완료! 멘트 후 "다음"이라고 말씀하세요`);
-  await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
+  log(`${folderLabel} 저장 완료! 멘트 후 "계속" 또는 "예"라고 말씀하세요`);
+  await speakAsync('저장 완료. 계속 하시겠습니까?');
   if(!svd)return;
-  log('🔴 지금 말씀하세요! ("다음" 또는 "예")');
+  log('🔴 지금 말씀하세요! ("계속" 또는 "예")');
   let ans=await listenOnce(5);
-  if((ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd){
+  if((ans.includes('계속')||ans.includes('다음')||ans.includes('예')||ans.includes('네')||ans.includes('응'))&&svd){
     doNext(false);
   }else if(svd){
     log(`${folderLabel} 저장 완료 (대기 중 · 다음 버튼을 누르세요)`);
@@ -1061,7 +1129,7 @@ $('sBtn').onclick=async()=>{
         await w.close();
       }
       svd=true;
-      await fin(bs.length,folderLabel);
+      await fin(bs.length,folderLabel,td);
       return;
     }catch(e){
       dirH=null;
@@ -1082,79 +1150,7 @@ $('sBtn').onclick=async()=>{
     URL.revokeObjectURL(url);
   }
   svd=true;
-  await fin(bs.length,'Download');
+  await fin(bs.length,'Download',null);
 };
-$('rBtn').onclick=()=>{
-  if(groups.length>0&&!svd){
-    if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
-  }
-  doNext(false);
-};
-
-(()=>{
-  const btn=$('micBtn');let sx=0,sy=0,bx=0,by=0;
-  const savedPos=localStorage.getItem('sk2_fab_pos_v2');
-  if(savedPos){try{let p=JSON.parse(savedPos);btn.style.left=p.x+'px';btn.style.top=p.y+'px';btn.style.right='auto';btn.style.bottom='auto';}catch(e){}}
-  btn.addEventListener('pointerdown',e=>{
-    sx=e.clientX;sy=e.clientY;const r=btn.getBoundingClientRect();bx=r.left;by=r.top;wasDragged=false;
-    btn.setPointerCapture(e.pointerId);
-  });
-  btn.addEventListener('pointermove',e=>{
-    if(!btn.hasPointerCapture(e.pointerId))return;
-    let dx=e.clientX-sx,dy=e.clientY-sy;
-    if(Math.abs(dx)>6||Math.abs(dy)>6)wasDragged=true;
-    if(wasDragged){
-      let nx=Math.max(0,Math.min(window.innerWidth-btn.offsetWidth,bx+dx));
-      let ny=Math.max(0,Math.min(window.innerHeight-btn.offsetHeight,by+dy));
-      btn.style.left=nx+'px';btn.style.top=ny+'px';btn.style.right='auto';btn.style.bottom='auto';
-    }
-  });
-  btn.addEventListener('pointerup',e=>{
-    if(btn.hasPointerCapture(e.pointerId))btn.releasePointerCapture(e.pointerId);
-    if(wasDragged)localStorage.setItem('sk2_fab_pos_v2',JSON.stringify({x:parseInt(btn.style.left),y:parseInt(btn.style.top)}));
-  });
-})();
-
-window.onload=async()=>{
-  let r=localStorage.getItem(K);
-  if(r){
-    try{
-      let o=JSON.parse(r);
-      if(o.site)$('site').value=o.site;
-      if(o.ymBase)$('ymBase').value=o.ymBase;
-      if(o.subDir)$('subDir').value=o.subDir;
-      if(o.dng){dng=o.dng;selBtn('dGrp',dng);}
-      if(o.flr){flr=o.flr;selBtn('fGrp',flr);}
-      if(o.pmp){pmp=true;$('pump').classList.add('act');}
-      if(o.emp){emp=true;$('emptyRm').classList.add('act');}
-      if(o.pit)$('pit').value=o.pit;
-      if(o.cnt)$('cnt').value=o.cnt;
-      if(o.lst){lst=o.lst;uh();}
-      if(o.pitHist&&typeof o.pitHist==='object')pitHist=o.pitHist;
-    }catch(e){}
-  }
-  if(!$('ymBase').value)$('ymBase').value=defaultYm();
-  const savedH=await loadDirHandle();
-  if(savedH)dirH=savedH;
-  const restored=await loadDraftGroups();
-  if(restored.length){
-    groups=restored;
-    nextGid=groups.reduce((m,g)=>Math.max(m,g.id),0)+1;
-    rnd();
-  }
-  updPath();
-  renderPitLog();
-  if(restored.length){
-    log(`이전 작업 사진 ${restored.length}건 자동 복구됨 · 준비 완료`);
-  }else{
-    log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
-  }
-};
-</script>
-</body>
-</html>
-
-
-
 
 
