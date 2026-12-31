@@ -6,6 +6,7 @@
 <title>현장 사진보드 - 루원시티2차</title>
 <style>
 *{box-sizing:border-box;font-family:sans-serif}
+html,body{overscroll-behavior-y:contain}
 body{margin:0;padding:12px 12px 130px;background:#f4f6f8}
 .box{max-width:600px;margin:auto;background:#fff;padding:16px;border-radius:12px}
 .top-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -172,7 +173,7 @@ input[type=file]{display:none}
 const K='sk2_voice_v11',$=id=>document.getElementById(id);
 const log=m=>{$('diag').textContent='진단: '+m;};
 let dng='',flr='',pmp=false,emp=false,groups=new Array(),svd=false,dirH=null,subHandles={},lst={txt:'아직 저장 내역 없음',pit:''},pitHist={};
-let activeRec=null,nextGid=1;
+let activeRec=null,nextGid=1,rawBackupDirH=null;
 
 const idb=(mode,fn)=>new Promise((res,rej)=>{
   const req=indexedDB.open('sk2_dir_db',1);
@@ -193,6 +194,55 @@ const loadDirHandle=()=>idb('readonly',(st,res,rej)=>{const r=st.get('sk2_handle
 const saveFloorMap=(fc,blob)=>idb('readwrite',(st,res,rej)=>{const r=st.put(blob,'map_'+fc);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
 const loadFloorMap=fc=>idb('readonly',(st,res,rej)=>{const r=st.get('map_'+fc);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}).catch(()=>null);
 const delFloorMap=fc=>idb('readwrite',(st,res,rej)=>{const r=st.delete('map_'+fc);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
+
+const saveDraftGroups=async()=>{
+  try{
+    if(!groups.length){
+      await idb('readwrite',(st,res,rej)=>{const r=st.delete('draft_groups');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
+      return;
+    }
+    const serialized=[];
+    for(const g of groups){
+      const blobs=[];
+      for(const cv of g.imgs){
+        const b=await new Promise(r=>cv.toBlob(bl=>r(bl),'image/jpeg',.92));
+        blobs.push(b);
+      }
+      serialized.push({id:g.id,blobs});
+    }
+    await idb('readwrite',(st,res,rej)=>{const r=st.put(serialized,'draft_groups');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);});
+  }catch(e){}
+};
+
+const loadDraftGroups=async()=>{
+  try{
+    const raw=await idb('readonly',(st,res,rej)=>{const r=st.get('draft_groups');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+    if(!Array.isArray(raw)||!raw.length)return[];
+    const restored=[];
+    for(const item of raw){
+      const cvs=[];
+      for(const b of (item.blobs||[])){
+        const url=URL.createObjectURL(b);
+        const cv=await new Promise(res=>{
+          const im=new Image();
+          im.onload=()=>{
+            const c=document.createElement('canvas');c.width=1200;c.height=900;
+            c.getContext('2d').drawImage(im,0,0,1200,900);
+            URL.revokeObjectURL(url);
+            res(c);
+          };
+          im.onerror=()=>{URL.revokeObjectURL(url);res(null);};
+          im.src=url;
+        });
+        if(cv)cvs.push(cv);
+      }
+      if(cvs.length)restored.push({id:item.id||nextGid++,imgs:cvs,sel:false});
+    }
+    return restored;
+  }catch(e){return[];}
+};
+
+const clearDraftGroups=()=>idb('readwrite',(st,res,rej)=>{const r=st.delete('draft_groups');r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}).catch(()=>{});
 
 const localDateStr=()=>{
   let d=new Date();
@@ -549,8 +599,6 @@ $('closeMapBtn').onclick=()=>{
   if(curMapUrl){URL.revokeObjectURL(curMapUrl);curMapUrl=null;}
   mImg=null;
 };
-
-
 const mk=(a,el,cb)=>a.forEach(v=>{
   let b=document.createElement('button');b.type='button';b.className='obtn';b.textContent=v;
   b.onclick=()=>{el.querySelectorAll('.obtn').forEach(x=>x.classList.remove('act'));b.classList.add('act');cb(v);unsv();rnd();sv();speakNow(v);log(v);};
@@ -640,24 +688,57 @@ const resizeToBoardBase=im=>{
   return c;
 };
 
-const add=fl=>Array.from(fl).forEach(f=>{
+let rawSeq=1;
+const saveOriginalBackup=async file=>{
+  try{
+    let d=new Date();
+    let ts=`${localDateStr()}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}${String(d.getSeconds()).padStart(2,'0')}_${rawSeq++}`;
+    let rawName=`${ts}_원본.jpg`;
+    if(!dirH){
+      const saved=await loadDirHandle();
+      if(saved)dirH=saved;
+    }
+    if(dirH&&dirH.queryPermission&&(await dirH.queryPermission({mode:'readwrite'}))==='granted'){
+      let pName=decodeName(dirH.name);
+      if(!isFloorSubDir(pName)){
+        let sk2Dir=pName.toLowerCase()==='sk2'?dirH:await getOrCreateDir(dirH,'SK2');
+        if(!rawBackupDirH)rawBackupDirH=await getOrCreateDir(sk2Dir,'원본백업');
+        let fh=await rawBackupDirH.getFileHandle(rawName,{create:true});
+        let w=await fh.createWritable();
+        await w.write(file);
+        await w.close();
+        return 'Download/SK2/원본백업';
+      }
+    }
+    let url=URL.createObjectURL(file);
+    let a=document.createElement('a');
+    a.href=url;a.download=rawName;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    return 'Download';
+  }catch(e){return '';}
+};
+
+const add=(fl,isCamera=false)=>Array.from(fl).forEach(async f=>{
+  let rawSavedWhere='';
+  if(isCamera)rawSavedWhere=await saveOriginalBackup(f);
   let objUrl=URL.createObjectURL(f);
   let im=new Image();
-  im.onload=()=>{
+  im.onload=async()=>{
     let baseCanvas=resizeToBoardBase(im);
     URL.revokeObjectURL(objUrl);
     groups.push({id:nextGid++,imgs:[baseCanvas],sel:false});
     sortGroups();
     unsv();rnd();
+    await saveDraftGroups();
     let total=groups.reduce((acc,g)=>acc+g.imgs.length,0);
-    log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
+    log(rawSavedWhere?`사진 추가됨 (총 ${total}장 · 원본 자동백업: ${rawSavedWhere})`:`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
   };
   im.onerror=()=>URL.revokeObjectURL(objUrl);
   im.src=objUrl;
 });
-$('alb').onchange=e=>{add(e.target.files);e.target.value='';};
-$('cam').onchange=e=>{add(e.target.files);e.target.value='';};
-
+$('alb').onchange=e=>{add(e.target.files,false);e.target.value='';};
+$('cam').onchange=e=>{add(e.target.files,true);e.target.value='';};
 
 const inf=()=>{
   let s=$('site').value.trim(),pr=$('pit').value.trim(),p=pr?`PIT-${pr}`:'';
@@ -740,7 +821,7 @@ const updMergeBar=()=>{
   }
 };
 
-$('mergeBtn').onclick=()=>{
+$('mergeBtn').onclick=async()=>{
   let selGroups=groups.filter(g=>g.sel);
   let mergedImgs=[];
   selGroups.forEach(g=>mergedImgs.push(...g.imgs));
@@ -750,11 +831,12 @@ $('mergeBtn').onclick=()=>{
   groups.push({id:nextGid++,imgs:mergedImgs,sel:false});
   sortGroups();
   unsv();rnd();
+  await saveDraftGroups();
   speakNow(`${cnt}장 합치기 완료`);
   log(`${cnt}장 합치기 완료`);
 };
 
-$('swapBtn').onclick=()=>{
+$('swapBtn').onclick=async()=>{
   let idxs=[];
   groups.forEach((g,i)=>{if(g.sel)idxs.push(i);});
   if(idxs.length!==2)return;
@@ -763,6 +845,7 @@ $('swapBtn').onclick=()=>{
   groups[i1].sel=false;
   groups[i2].sel=false;
   unsv();rnd();
+  await saveDraftGroups();
   speakNow(`${i1+1}번과 ${i2+1}번 위치 변경 완료`);
   log(`#${i1+1}번과 #${i2+1}번 위치 변경 완료`);
 };
@@ -802,11 +885,12 @@ const rnd=()=>{
       unBtn.type='button';
       unBtn.className='ubtn';
       unBtn.textContent=`🔓 ${g.imgs.length}장 풀기`;
-      unBtn.onclick=()=>{
+      unBtn.onclick=async()=>{
         let split=g.imgs.map(singleIm=>({id:nextGid++,imgs:[singleIm],sel:false}));
         groups.splice(i,1,...split);
         sortGroups();
         unsv();rnd();
+        await saveDraftGroups();
         speakNow('합치기 해제했습니다');
         log('합치기 해제됨');
       };
@@ -826,9 +910,10 @@ const rnd=()=>{
     dl.type='button';
     dl.className='dbtn';
     dl.textContent='삭제';
-    dl.onclick=()=>{
+    dl.onclick=async()=>{
       groups.splice(i,1);
       unsv();rnd();
+      await saveDraftGroups();
       log('항목 삭제됨');
     };
     d.appendChild(dl);
@@ -887,6 +972,7 @@ const doNext=(silent=false)=>{
   let prevLoc=new Array(dng,flr,prevPit?`피트 ${prevPit}번`:'').filter(Boolean).join(' ');
   groups=new Array();$('pit').value='';$('cnt').value='';
   pmp=false;$('pump').classList.remove('act');emp=false;$('emptyRm').classList.remove('act');
+  clearDraftGroups();
   unsv();uh();rnd();sv();
   if(!silent){
     let msg=prevLoc?`${prevLoc} 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.`:'선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
@@ -998,8 +1084,6 @@ $('sBtn').onclick=async()=>{
   svd=true;
   await fin(bs.length,'Download');
 };
-
-
 $('rBtn').onclick=()=>{
   if(groups.length>0&&!svd){
     if(!confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?'))return;
@@ -1052,12 +1136,25 @@ window.onload=async()=>{
   if(!$('ymBase').value)$('ymBase').value=defaultYm();
   const savedH=await loadDirHandle();
   if(savedH)dirH=savedH;
+  const restored=await loadDraftGroups();
+  if(restored.length){
+    groups=restored;
+    nextGid=groups.reduce((m,g)=>Math.max(m,g.id),0)+1;
+    rnd();
+  }
   updPath();
   renderPitLog();
-  log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
+  if(restored.length){
+    log(`이전 작업 사진 ${restored.length}건 자동 복구됨 · 준비 완료`);
+  }else{
+    log(dirH?`이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료`:'정상 작동 준비 완료');
+  }
 };
 </script>
 </body>
 </html>
+
+
+
 
 
