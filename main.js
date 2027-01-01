@@ -1,0 +1,518 @@
+const speakNow = txt => {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  setTimeout(() => { let u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; u.rate = 0.92; window.speechSynthesis.speak(u); }, 60);
+};
+
+const speakAsync = txt => new Promise(res => {
+  if (!('speechSynthesis' in window)) return res();
+  window.speechSynthesis.cancel();
+  const minWait = Math.min(6500, Math.max(1400, txt.length * 115));
+  const startAt = Date.now();
+  setTimeout(() => {
+    let u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; u.rate = 0.92;
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      const remain = Math.max(0, minWait - (Date.now() - startAt));
+      setTimeout(res, remain + 250);
+    };
+    u.onend = done; u.onerror = done;
+    window.speechSynthesis.speak(u);
+    setTimeout(done, minWait + 1500);
+  }, 60);
+});
+
+const stopActiveRec = () => {
+  if (activeRec) { try { activeRec.abort(); } catch (e) {} activeRec = null; }
+};
+
+const listenOnce = (sec = 5) => new Promise(res => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return res('');
+  stopActiveRec();
+  let rec = new SR(), done = false, got = '';
+  activeRec = rec;
+  rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 1;
+  const finish = val => {
+    if (!done) {
+      done = true;
+      if (activeRec === rec) activeRec = null;
+      try { rec.stop(); } catch (e) {}
+      res(val);
+    }
+  };
+  const timer = setTimeout(() => finish(got), sec * 1000);
+  rec.onresult = e => { got = (e.results[0][0].transcript || '').trim(); clearTimeout(timer); finish(got); };
+  rec.onerror = () => { clearTimeout(timer); finish(got); };
+  rec.onend = () => { clearTimeout(timer); finish(got); };
+  try { rec.start(); } catch (e) { clearTimeout(timer); activeRec = null; res(''); }
+});
+
+const selBtn = (grpId, val) => {
+  document.querySelectorAll(`#${grpId} .obtn`).forEach(b => b.classList.toggle('act', b.textContent === val));
+};
+
+const normalizePitToken = s => String(s || '').trim().replace(/\(.*?\)/g, '').replace(/^0+(?=\d)/, '');
+
+const autoSelectDongByPit = (rawPit, mode = 'type') => {
+  clearTimeout(pitSpeakTimer);
+  const clean = (rawPit || '').trim();
+  const num = normalizePitToken(clean);
+  if (!num) return;
+
+  if (!flr) {
+    log('⚠️ 층수를 먼저 선택해야 동이 자동 지정됩니다.');
+    if (mode === 'voice') speakNow('층수를 먼저 선택해 주세요.');
+    return;
+  }
+
+  const floorData = PIT_MAP[flr];
+  if (!floorData) return;
+
+  for (const [dongName, pits] of Object.entries(floorData)) {
+    if (Array.isArray(pits) && pits.some(x => normalizePitToken(x) === num)) {
+      dng = dongName;
+      selBtn('dGrp', dng);
+      unsv(); rnd(); sv();
+
+      const msg = `${clean}번 피트는 ${dongName}입니다.`;
+      log(`✅ ${msg}`);
+      if (mode === 'voice') speakNow(msg);
+      else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(msg), 650);
+      return;
+    }
+  }
+
+  const warnMsg = `${clean}번 피트는 등록되지 않은 번호입니다. 동을 확인하세요.`;
+  log(`⚠️ ${warnMsg}`);
+  if (mode === 'voice') speakNow(warnMsg);
+  else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(warnMsg), 650);
+};
+const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site').value, ymBase: $('ymBase').value, subDir: $('subDir').value, dng, flr, pmp, emp, pit: $('pit').value, cnt: $('cnt').value, lst, pitHist })); } catch (e) {} };
+const unsv = () => { stopActiveRec(); svd = false; $('sBtn').classList.remove('done'); $('sBtn').textContent = '💾 저장'; };
+const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? `직전 완료: ${lst.pit} (새 번호)` : '번호 입력'; };
+
+const mk = (a, el, cb) => a.forEach(v => {
+  let b = document.createElement('button'); b.type = 'button'; b.className = 'obtn'; b.textContent = v;
+  b.onclick = () => { el.querySelectorAll('.obtn').forEach(x => x.classList.remove('act')); b.classList.add('act'); cb(v); unsv(); rnd(); sv(); speakNow(v); log(v); };
+  el.appendChild(b);
+});
+
+mk(DONG_LIST, $('dGrp'), v => dng = v);
+mk(FLOOR_LIST, $('fGrp'), v => {
+  flr = v;
+  let fc = flrCode(v);
+  if (fc) { $('subDir').value = `${getYmPrefix()}_${fc}`; updPath(); }
+  renderPitLog();
+  if ($('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
+});
+
+$('ymBase').oninput = () => { let fc = flrCode(flr); if (fc) $('subDir').value = `${getYmPrefix()}_${fc}`; updPath(); sv(); };
+$('subDir').oninput = () => { updPath(); sv(); };
+$('pump').onclick = () => { pmp = !pmp; $('pump').classList.toggle('act', pmp); unsv(); rnd(); sv(); speakNow('배수펌프'); log('배수펌프: ' + (pmp ? '켜짐' : '꺼짐')); };
+$('emptyRm').onclick = () => { emp = !emp; $('emptyRm').classList.toggle('act', emp); unsv(); rnd(); sv(); speakNow('공실'); log('공실: ' + (emp ? '켜짐' : '꺼짐')); };
+
+new Array('site', 'cnt').forEach(i => $(i).oninput = () => { unsv(); rnd(); sv(); });
+$('pit').oninput = () => { unsv(); rnd(); sv(); autoSelectDongByPit($('pit').value, 'type'); };
+
+const koNumToDigit = s => {
+  const map = { '공': '0', '영': '0', '일': '1', '이': '2', '삼': '3', '사': '4', '오': '5', '육': '6', '칠': '7', '팔': '8', '구': '9' };
+  return s.replace(/십([1-9])/g, (_, d) => '1' + d).replace(/십/g, '10').replace(/[공영일이삼사오육칠팔구]/g, m => map[m] || m);
+};
+
+$('pitMic').onclick = async () => {
+  $('pitMic').classList.add('on'); $('pitMic').textContent = '🔴';
+  log('피트 번호만 말씀하세요 (예: 43 또는 43번)');
+  let t = await listenOnce(5);
+  $('pitMic').classList.remove('on'); $('pitMic').textContent = '🎤';
+  if (!t) { log('피트 번호 음성 없음'); return; }
+  let num = koNumToDigit(t).replace(/^(?:피트|PIT|pit)\s*(?:번호)?\s*/i, '').replace(/번$/, '').replace(/\s+/g, '');
+  $('pit').value = num;
+  unsv(); rnd(); sv();
+  autoSelectDongByPit(num, 'voice');
+};
+
+$('cntMic').onclick = async () => {
+  $('cntMic').classList.add('on'); $('cntMic').textContent = '🔴';
+  log('작업 내용만 바로 말씀하세요');
+  let t = await listenOnce(7);
+  $('cntMic').classList.remove('on'); $('cntMic').textContent = '🎤';
+  if (!t) { log('내용 음성 없음'); return; }
+  let clean = t.replace(/^내용\s*/, '').trim();
+  $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log(`내용 입력: ${clean}`);
+};
+
+let wasDragged = false;
+$('micBtn').onclick = async () => {
+  if (wasDragged) { wasDragged = false; return; }
+  $('micBtn').classList.add('on'); $('micBtn').textContent = '🔴듣기';
+  let t = await listenOnce(8);
+  $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤음성';
+  if (!t) { log('음성이 인식되지 않았습니다'); return; }
+  log('인식됨: ' + t);
+  let dm = t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
+  if (dm) { dng = dm[0].replace(/\s+/g, ''); selBtn('dGrp', dng); }
+  let fm = t.match(/지하\s*([1-4])\s*층/);
+  if (fm) { flr = `지하 ${fm[1]}층`; selBtn('fGrp', flr); $('subDir').value = `${getYmPrefix()}_${flrCode(flr)}`; updPath(); renderPitLog(); }
+  let pm = t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
+  if (pm) {
+    $('pit').value = koNumToDigit(pm[1]).replace(/번$/, '');
+    if (!dm) autoSelectDongByPit($('pit').value, 'silent');
+  }
+  if (t.includes('배수펌프') || t.includes('펌프실')) { pmp = true; $('pump').classList.add('act'); }
+  if (t.includes('공실')) { emp = true; $('emptyRm').classList.add('act'); }
+  let cm = t.match(/내용\s*(.+)/);
+  if (cm) $('cnt').value = cm[1].trim();
+  unsv(); rnd(); sv();
+  if (t.includes('저장')) { $('sBtn').click(); return; }
+  if (t.includes('다음')) { $('rBtn').click(); return; }
+  speakNow(dng ? `${dng} 입력 완료` : '입력 완료');
+};
+const add = fl => Array.from(fl).forEach(f => {
+  let objUrl = URL.createObjectURL(f);
+  let im = new Image();
+  im.onload = () => {
+    let baseCanvas = resizeToBoardBase(im);
+    URL.revokeObjectURL(objUrl);
+    groups.push({ id: nextGid++, imgs: [baseCanvas], sel: false });
+    sortGroups();
+    unsv(); rnd();
+    let total = groups.reduce((acc, g) => acc + g.imgs.length, 0);
+    log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
+  };
+  im.onerror = () => URL.revokeObjectURL(objUrl);
+  im.src = objUrl;
+});
+$('alb').onchange = e => { add(e.target.files); e.target.value = ''; };
+$('cam').onchange = e => { add(e.target.files); e.target.value = ''; };
+
+$('mergeBtn').onclick = () => {
+  let selGroups = groups.filter(g => g.sel);
+  let mergedImgs = [];
+  selGroups.forEach(g => mergedImgs.push(...g.imgs));
+  if (mergedImgs.length < 2 || mergedImgs.length > 4) return;
+  let cnt = mergedImgs.length;
+  groups = groups.filter(g => !g.sel);
+  groups.push({ id: nextGid++, imgs: mergedImgs, sel: false });
+  sortGroups(); unsv(); rnd();
+  speakNow(`${cnt}장 합치기 완료`); log(`${cnt}장 합치기 완료`);
+};
+
+$('swapBtn').onclick = () => {
+  let idxs = [];
+  groups.forEach((g, i) => { if (g.sel) idxs.push(i); });
+  if (idxs.length !== 2) return;
+  let [i1, i2] = idxs;
+  [groups[i1], groups[i2]] = [groups[i2], groups[i1]];
+  groups[i1].sel = false; groups[i2].sel = false;
+  unsv(); rnd();
+  speakNow(`${i1 + 1}번과 ${i2 + 1}번 위치 변경 완료`); log(`#${i1 + 1}번과 #${i2 + 1}번 위치 변경 완료`);
+};
+
+$('clearSelBtn').onclick = () => { groups.forEach(g => g.sel = false); rnd(); };
+
+$('savePitMapBtn').onclick = () => {
+  if (!PIT_MAP[curEditFloor]) PIT_MAP[curEditFloor] = {};
+  document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
+    const dong = inp.dataset.dong;
+    const arr = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+    if (arr.length) PIT_MAP[curEditFloor][dong] = arr;
+    else delete PIT_MAP[curEditFloor][dong];
+  });
+  savePitMapStorage();
+  if (flr === curEditFloor && $('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
+  alert(`${curEditFloor} 피트 번호 매핑이 저장되었습니다.`);
+  log(`${curEditFloor} 피트 번호 매핑 저장 완료`);
+};
+
+$('resetPitMapBtn').onclick = () => {
+  if (!confirm('모든 층의 피트 번호 매핑을 기본값(pit-data.js)으로 되돌릴까요?')) return;
+  localStorage.removeItem(PIT_MAP_KEY);
+  PIT_MAP = cloneDefaultPitMap();
+  renderPitEditForm(curEditFloor);
+  log('피트 번호 매핑이 기본값으로 복원되었습니다.');
+};
+
+$('cfgBtn').onclick = async () => { await renderCfgList(); renderPitEditForm(flr || '지하 1층'); $('cfgModal').style.display = 'flex'; };
+$('closeCfgBtn').onclick = () => { $('cfgModal').style.display = 'none'; };
+$('resetPitHistBtn').onclick = () => {
+  if (!confirm('모든 층의 촬영 완료 피트 번호 누적 기록을 초기화할까요?')) return;
+  pitHist = {}; renderPitLog(); sv();
+  log('층별 촬영 완료 피트 기록이 초기화되었습니다');
+};
+
+const decodeName = raw => { try { return decodeURIComponent(raw || '').trim(); } catch (e) { return (raw || '').trim(); } };
+const isFloorSubDir = rawName => /B[1-4]F/.test(decodeName(rawName).toUpperCase());
+
+const triggerDummyDownload = async (fileName, text) => {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  await new Promise(r => setTimeout(r, 450));
+  URL.revokeObjectURL(url);
+};
+
+const openSK2Dir = async (forceNew = false) => {
+  if (!forceNew && !dirH) { const saved = await loadDirHandle(); if (saved) dirH = saved; }
+  if (!forceNew && dirH) {
+    try {
+      if (dirH.requestPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+        if ((await dirH.requestPermission({ mode: 'readwrite' })) !== 'granted') dirH = null;
+      }
+      if (dirH) { log(`연결된 폴더 = [${decodeName(dirH.name)}]`); return dirH; }
+    } catch (e) { dirH = null; }
+  }
+  dirH = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+  if (dirH.requestPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+    await dirH.requestPermission({ mode: 'readwrite' });
+  }
+  await saveDirHandle(dirH);
+  log(`새로 연결된 폴더 = [${decodeName(dirH.name)}]`);
+  return dirH;
+};
+
+const getOrCreateDir = async (parentHandle, name) => {
+  let h;
+  try { h = await parentHandle.getDirectoryHandle(name, { create: false }); }
+  catch (e) { h = await parentHandle.getDirectoryHandle(name, { create: true }); }
+  if (h && h.requestPermission) {
+    try { if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted') await h.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+  }
+  return h;
+};
+$('mkDirsBtn').onclick = async () => {
+  if (!('showDirectoryPicker' in window)) return alert('크롬 브라우저에서만 지원됩니다.');
+  try {
+    let picked = await openSK2Dir(true);
+    let pName = decodeName(picked.name);
+    if (isFloorSubDir(pName)) {
+      dirH = null;
+      alert(`현재 선택된 폴더가 하위 폴더(${pName})입니다.\n상위 [SK2] 폴더로 이동해서 [이 폴더 사용]을 눌러주세요.`);
+      return;
+    }
+    let sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
+    let ym = getYmPrefix();
+    subHandles = {};
+    let doneList = [];
+    for (let f of ['B1F', 'B2F', 'B3F', 'B4F']) {
+      let folderName = `${ym}_${f}`;
+      log(`순차 생성 및 권한 요청 중: Download/SK2/${folderName}`);
+      let sh = await getOrCreateDir(sk2Dir, folderName);
+      subHandles[folderName] = sh;
+      let dummyFileName = `${folderName}_폴더생성확인.txt`;
+      let dummyText = `Download/SK2/${folderName} 폴더 생성 및 권한 승인 완료`;
+      let fh = await sh.getFileHandle(dummyFileName, { create: true });
+      let w = await fh.createWritable();
+      await w.write(dummyText); await w.close();
+      await triggerDummyDownload(dummyFileName, dummyText);
+      doneList.push(`Download/SK2/${folderName}`);
+    }
+    sv();
+    alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
+    log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
+  } catch (e) {
+    dirH = null; subHandles = {};
+    if (e.name !== 'AbortError') alert('폴더 생성 오류: ' + e.message);
+  }
+};
+
+const recordPitDone = (floorName, pitNum) => {
+  if (!floorName || !pitNum) return;
+  if (!Array.isArray(pitHist[floorName])) pitHist[floorName] = [];
+  pitHist[floorName] = pitHist[floorName].filter(x => x !== pitNum);
+  pitHist[floorName].push(pitNum);
+  renderPitLog();
+};
+
+const doNext = (silent = false) => {
+  stopActiveRec();
+  let prevPit = $('pit').value.trim();
+  let prevLoc = new Array(dng, flr, prevPit ? `피트 ${prevPit}번` : '').filter(Boolean).join(' ');
+  groups = []; $('pit').value = ''; $('cnt').value = '';
+  pmp = false; $('pump').classList.remove('act'); emp = false; $('emptyRm').classList.remove('act');
+  unsv(); uh(); rnd(); sv();
+  if (!silent) {
+    let msg = prevLoc ? `${prevLoc} 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.` : '선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
+    speakNow(msg); log(msg);
+  }
+};
+
+const fin = async (n, folderLabel) => {
+  let d = new Date(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, { p, pr, l, c } = inf();
+  svd = true;
+  if (flr && pr) recordPitDone(flr, pr);
+  $('sBtn').disabled = false; $('sBtn').classList.add('done'); $('sBtn').textContent = `✅ 저장 완료 (${t} / ${n}파일)`;
+  lst = { txt: `[${folderLabel}] ${new Array(l, p, c).filter(Boolean).join(' ') || '위치미지정'} (${n}파일 · ${t})`, pit: pr || p, flr: flr };
+  uh(); rnd(); sv();
+  log(`${folderLabel} 저장 완료! 멘트 후 "다음"이라고 말씀하세요`);
+  await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
+  if (!svd) return;
+  log('🔴 지금 말씀하세요! ("다음" 또는 "예")');
+  let ans = await listenOnce(5);
+  if ((ans.includes('다음') || ans.includes('예') || ans.includes('네') || ans.includes('응')) && svd) doNext(false);
+  else if (svd) log(`${folderLabel} 저장 완료 (대기 중 · 다음 버튼을 누르세요)`);
+};
+
+$('sBtn').onclick = async () => {
+  if (!groups.length) { log('사진 없음'); return alert('사진을 먼저 추가하세요.'); }
+  stopActiveRec();
+
+  if (!flr) {
+    log('⚠️ 층수가 선택되지 않았습니다!');
+    speakNow('층수가 선택되지 않았습니다. 층수를 먼저 선택해 주세요.');
+    alert('층수가 선택되지 않았습니다.\n층수를 먼저 선택해 주세요.');
+    return;
+  }
+
+  if (lst.flr && lst.flr !== flr) {
+    $('sBtn').disabled = true;
+    $('sBtn').textContent = '🔊 층수 변경 확인 중...';
+    const warnMsg = `직전에는 ${lst.flr}이었는데, 지금은 ${flr}입니다. ${flr}이 맞습니까?`;
+    log(`⚠️ ${warnMsg}`);
+    await speakAsync(warnMsg);
+
+    $('sBtn').textContent = `🔴 "${flr} 맞아" 또는 "아니오"`;
+    const flrAns = await listenOnce(4.5);
+
+    const isNo = flrAns.includes('아니') || flrAns.includes('취소') || flrAns.includes('미통과') || flrAns.includes('틀려');
+    const isYes = !isNo && (flrAns.includes('예') || flrAns.includes('네') || flrAns.includes('맞') || flrAns.includes('응') || flrAns.includes('어') || flrAns.includes('통과'));
+
+    let flrConfirmed = false;
+    if (isYes) flrConfirmed = true;
+    else if (!isNo) flrConfirmed = confirm(`[층수 변경 확인]\n\n직전 작업 층: ${lst.flr}\n현재 선택 층: ${flr}\n\n${flr}이 맞습니까?`);
+
+    if (!flrConfirmed) {
+      $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장';
+      speakNow('저장 취소. 층수를 다시 확인하세요.');
+      log(`❌ 미통과: 층수 확인 취소됨 (직전: ${lst.flr})`);
+      return;
+    }
+    log(`✅ 통과: ${flr} 확인 완료`);
+  }
+
+  let picked = null;
+  if ('showDirectoryPicker' in window) {
+    try { picked = await openSK2Dir(false); }
+    catch (e) {
+      dirH = null; subHandles = {};
+      $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장';
+      if (e.name !== 'AbortError') alert('폴더 선택 오류: ' + e.message);
+      return;
+    }
+  }
+  let { p, l, c } = inf(), desc = new Array(l, p, c).filter(Boolean).join(', ') || '설정 없음';
+  $('sBtn').disabled = true; $('sBtn').textContent = '🔊 설정 안내 중...';
+  log('🔊 안내 멘트가 끝난 뒤 말씀하세요...');
+  await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
+  $('sBtn').textContent = '🔴 지금 "예"라고 말씀하세요!';
+  log('🔴 지금 말씀하세요! ("예" / "네" / "저장")');
+  let voiceYes = false;
+  let ans = await listenOnce(4.5);
+  if (ans.includes('예') || ans.includes('네') || ans.includes('저장') || ans.includes('응') || ans.includes('어')) voiceYes = true;
+  if (!voiceYes) {
+    if (!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l, p).filter(Boolean).join(' ') || '미지정'}\n• 내용: ${c || '미입력'}\n• 저장 파일 수: ${groups.length}개\n\n저장할까요?`)) {
+      $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장'; log('저장 취소됨'); return;
+    }
+  }
+  $('sBtn').textContent = '⏳ 파일 생성 및 저장 중...';
+  let bs = [];
+  for (let i = 0; i < groups.length; i++) {
+    let fn = makeFileName(i);
+    let cv = drwGroup(groups[i], fn);
+    let blob = await new Promise(r => cv.toBlob(b => r(b), 'image/jpeg', .92));
+    bs.push({ n: fn, b: blob });
+  }
+  let sub = cleanDir(), folderLabel = sub ? `Download/SK2/${sub}` : 'Download/SK2';
+  if (picked) {
+    try {
+      let pName = decodeName(picked.name);
+      let td;
+      if (isFloorSubDir(pName)) td = picked;
+      else {
+        let sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
+        if (sub) { td = subHandles[sub] || await getOrCreateDir(sk2Dir, sub); subHandles[sub] = td; }
+        else td = sk2Dir;
+      }
+      for (let it of bs) {
+        let f = await td.getFileHandle(it.n, { create: true });
+        let w = await f.createWritable();
+        await w.write(it.b); await w.close();
+      }
+      svd = true;
+      await fin(bs.length, folderLabel);
+      return;
+    } catch (e) {
+      dirH = null;
+      alert('폴더 저장 오류: ' + e.message);
+      $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장';
+      return;
+    }
+  }
+  for (let it of bs) {
+    let url = URL.createObjectURL(it.b);
+    let a = document.createElement('a');
+    a.href = url; a.download = it.n;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    await new Promise(r => setTimeout(r, 350));
+    URL.revokeObjectURL(url);
+  }
+  svd = true;
+  await fin(bs.length, 'Download');
+};
+
+$('rBtn').onclick = () => {
+  if (groups.length > 0 && !svd && !confirm('저장하지 않은 사진이 있습니다. 다음으로 넘어가시겠습니까?')) return;
+  doNext(false);
+};
+
+(() => {
+  const btn = $('micBtn'); let sx = 0, sy = 0, bx = 0, by = 0;
+  const savedPos = localStorage.getItem('sk2_fab_pos_v2');
+  if (savedPos) { try { let p = JSON.parse(savedPos); btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto'; } catch (e) {} }
+  btn.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; const r = btn.getBoundingClientRect(); bx = r.left; by = r.top; wasDragged = false; btn.setPointerCapture(e.pointerId); });
+  btn.addEventListener('pointermove', e => {
+    if (!btn.hasPointerCapture(e.pointerId)) return;
+    let dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) wasDragged = true;
+    if (wasDragged) {
+      btn.style.left = Math.max(0, Math.min(window.innerWidth - btn.offsetWidth, bx + dx)) + 'px';
+      btn.style.top = Math.max(0, Math.min(window.innerHeight - btn.offsetHeight, by + dy)) + 'px';
+      btn.style.right = 'auto'; btn.style.bottom = 'auto';
+    }
+  });
+  btn.addEventListener('pointerup', e => {
+    if (btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId);
+    if (wasDragged) localStorage.setItem('sk2_fab_pos_v2', JSON.stringify({ x: parseInt(btn.style.left), y: parseInt(btn.style.top) }));
+  });
+})();
+
+window.onload = async () => {
+  loadPitMap();
+  let r = localStorage.getItem(K);
+  if (r) {
+    try {
+      let o = JSON.parse(r);
+      if (o.site) $('site').value = o.site;
+      if (o.ymBase) $('ymBase').value = o.ymBase;
+      if (o.subDir) $('subDir').value = o.subDir;
+      if (o.dng) { dng = o.dng; selBtn('dGrp', dng); }
+      if (o.flr) { flr = o.flr; selBtn('fGrp', flr); }
+      if (o.pmp) { pmp = true; $('pump').classList.add('act'); }
+      if (o.emp) { emp = true; $('emptyRm').classList.add('act'); }
+      if (o.pit) $('pit').value = o.pit;
+      if (o.cnt) $('cnt').value = o.cnt;
+      if (o.lst) { lst = o.lst; uh(); }
+      if (o.pitHist && typeof o.pitHist === 'object') pitHist = o.pitHist;
+    } catch (e) {}
+  }
+  if (!$('ymBase').value) $('ymBase').value = defaultYm();
+  const savedH = await loadDirHandle();
+  if (savedH) dirH = savedH;
+  updPath();
+  renderPitLog();
+  log(dirH ? `이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료` : '정상 작동 준비 완료');
+};
