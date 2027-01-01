@@ -56,11 +56,14 @@ const selBtn = (grpId, val) => {
   document.querySelectorAll(`#${grpId} .obtn`).forEach(b => b.classList.toggle('act', b.textContent === val));
 };
 
-const normalizePitToken = s => String(s || '').trim().replace(/\(.*?\)/g, '').replace(/^0+(?=\d)/, '');
+const normalizePitToken = s => String(s || '').trim().split(/[\s(]/)[0].replace(/^0+(?=\d)/, '');
 
 const extractPitSubLoc = s => {
-  const m = String(s || '').match(/\(([^)]+)\)/);
-  return m ? m[1].trim() : '';
+  const str = String(s || '').trim();
+  const m = str.match(/\(([^)]+)\)/);
+  if (m) return m[1].trim();
+  const sp = str.indexOf(' ');
+  return sp > -1 ? str.slice(sp + 1).trim() : '';
 };
 
 const autoSelectDongByPit = (rawPit, mode = 'type') => {
