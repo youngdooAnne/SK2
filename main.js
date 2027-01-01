@@ -1,3 +1,5 @@
+let pitSubLoc = '';
+
 const speakNow = txt => {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
@@ -56,8 +58,14 @@ const selBtn = (grpId, val) => {
 
 const normalizePitToken = s => String(s || '').trim().replace(/\(.*?\)/g, '').replace(/^0+(?=\d)/, '');
 
+const extractPitSubLoc = s => {
+  const m = String(s || '').match(/\(([^)]+)\)/);
+  return m ? m[1].trim() : '';
+};
+
 const autoSelectDongByPit = (rawPit, mode = 'type') => {
   clearTimeout(pitSpeakTimer);
+  pitSubLoc = '';
   const clean = (rawPit || '').trim();
   const num = normalizePitToken(clean);
   if (!num) return;
@@ -72,16 +80,21 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
   if (!floorData) return;
 
   for (const [dongName, pits] of Object.entries(floorData)) {
-    if (Array.isArray(pits) && pits.some(x => normalizePitToken(x) === num)) {
-      dng = dongName;
-      selBtn('dGrp', dng);
-      unsv(); rnd(); sv();
+    if (Array.isArray(pits)) {
+      const matchedItem = pits.find(x => normalizePitToken(x) === num);
+      if (matchedItem !== undefined) {
+        dng = dongName;
+        pitSubLoc = extractPitSubLoc(matchedItem);
+        selBtn('dGrp', dng);
+        unsv(); rnd(); sv();
 
-      const msg = `${clean}번 피트는 ${dongName}입니다.`;
-      log(`✅ ${msg}`);
-      if (mode === 'voice') speakNow(msg);
-      else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(msg), 650);
-      return;
+        const locDesc = pitSubLoc ? `${dongName} ${pitSubLoc}` : dongName;
+        const msg = `${clean}번 피트는 ${locDesc}입니다.`;
+        log(`✅ ${msg}`);
+        if (mode === 'voice') speakNow(msg);
+        else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(msg), 650);
+        return;
+      }
     }
   }
 
@@ -90,7 +103,7 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
   if (mode === 'voice') speakNow(warnMsg);
   else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(warnMsg), 650);
 };
-const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site').value, ymBase: $('ymBase').value, subDir: $('subDir').value, dng, flr, pmp, emp, pit: $('pit').value, cnt: $('cnt').value, lst, pitHist })); } catch (e) {} };
+const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site').value, ymBase: $('ymBase').value, subDir: $('subDir').value, dng, flr, pmp, emp, pit: $('pit').value, pitSubLoc, cnt: $('cnt').value, lst, pitHist })); } catch (e) {} };
 const unsv = () => { stopActiveRec(); svd = false; $('sBtn').classList.remove('done'); $('sBtn').textContent = '💾 저장'; };
 const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? `직전 완료: ${lst.pit} (새 번호)` : '번호 입력'; };
 
@@ -332,7 +345,7 @@ const doNext = (silent = false) => {
   stopActiveRec();
   let prevPit = $('pit').value.trim();
   let prevLoc = new Array(dng, flr, prevPit ? `피트 ${prevPit}번` : '').filter(Boolean).join(' ');
-  groups = []; $('pit').value = ''; $('cnt').value = '';
+  groups = []; $('pit').value = ''; pitSubLoc = ''; $('cnt').value = '';
   pmp = false; $('pump').classList.remove('act'); emp = false; $('emptyRm').classList.remove('act');
   unsv(); uh(); rnd(); sv();
   if (!silent) {
@@ -504,6 +517,7 @@ window.onload = async () => {
       if (o.pmp) { pmp = true; $('pump').classList.add('act'); }
       if (o.emp) { emp = true; $('emptyRm').classList.add('act'); }
       if (o.pit) $('pit').value = o.pit;
+      if (o.pitSubLoc) pitSubLoc = o.pitSubLoc;
       if (o.cnt) $('cnt').value = o.cnt;
       if (o.lst) { lst = o.lst; uh(); }
       if (o.pitHist && typeof o.pitHist === 'object') pitHist = o.pitHist;

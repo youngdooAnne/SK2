@@ -29,7 +29,8 @@ const resizeToBoardBase = im => {
 };
 
 const inf = () => {
-  let s = $('site').value.trim(), pr = $('pit').value.trim(), p = pr ? `PIT-${pr}` : '';
+  let s = $('site').value.trim(), pr = $('pit').value.trim();
+  let p = pr ? (typeof pitSubLoc !== 'undefined' && pitSubLoc ? `PIT-${pr} (${pitSubLoc})` : `PIT-${pr}`) : '';
   let l = new Array(dng, flr).filter(Boolean).join(' ');
   let c = new Array($('cnt').value.trim(), pmp ? '배수펌프' : '', emp ? '공실' : '').filter(Boolean).join(' ');
   let d = localDateStr();
@@ -37,10 +38,11 @@ const inf = () => {
 };
 
 const makeFileName = idx => {
-  let { p, c } = inf();
+  let { pr, c } = inf();
+  let pClean = pr ? `PIT-${pr}` : '';
   let fShort = flrCode(flr);
   let cUnder = c.replace(/\s+/g, '_');
-  return new Array(fShort, p, dng, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+  return new Array(fShort, pClean, dng, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
 };
 
 const drwSingle = (baseCanvas, fileName) => {
@@ -48,14 +50,14 @@ const drwSingle = (baseCanvas, fileName) => {
   c.width = W; c.height = H;
   let x = c.getContext('2d');
   x.drawImage(baseCanvas, 0, 0, W, H);
-  let { s, p, l, c: ct, d } = inf(), bw = 350, bh = 165, bx = 18, by = H - bh - 18;
+  let { s, p, l, c: ct, d } = inf(), bw = 370, bh = 165, bx = 18, by = H - bh - 18;
   x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(bx, by, bw, bh);
   x.strokeStyle = '#1e3a8a'; x.lineWidth = 3; x.strokeRect(bx, by, bw, bh);
   x.fillStyle = '#111';
   let sFont = s.length > 20 ? 13.5 : 16;
   x.font = `bold ${sFont}px sans-serif`;
   x.fillText(s, bx + 12, by + 25, bw - 24);
-  x.fillStyle = '#1d4ed8'; x.font = 'bold 18px sans-serif';
+  x.fillStyle = '#1d4ed8'; x.font = 'bold 17px sans-serif';
   x.fillText(`위치: ${new Array(l, p).filter(Boolean).join(' / ') || '-'}`, bx + 12, by + 55, bw - 24);
   x.fillStyle = '#111'; x.font = '16px sans-serif';
   x.fillText(`내용: ${ct || '-'}`, bx + 12, by + 85, bw - 24);
