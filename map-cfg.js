@@ -121,22 +121,29 @@ const renderPitEditForm = floorName => {
   document.querySelectorAll('#pitEditTabs .petab').forEach(b => b.classList.toggle('act', b.dataset.flr === floorName));
   const form = $('pitEditForm');
   form.innerHTML = '';
-  const floorData = PIT_MAP[floorName] || {};
+  const floorData = PIT_MAP.hasOwnProperty(floorName) ? PIT_MAP[floorName] : {};
   DONG_LIST.forEach(dong => {
     const row = document.createElement('div');
     row.className = 'pit-edit-row';
+    row.style.alignItems = 'flex-start';
     const lbl = document.createElement('span');
     lbl.className = 'pit-edit-lbl';
+    lbl.style.paddingTop = '7px';
     lbl.textContent = dong;
-    const inp = document.createElement('input');
-    inp.type = 'text';
+    const inp = document.createElement('textarea');
+    inp.rows = 1;
     inp.className = 'pit-edit-in';
     inp.dataset.dong = dong;
-    inp.placeholder = '예: 1, 2, 3';
-    inp.value = Array.isArray(floorData[dong]) ? floorData[dong].join(', ') : '';
+    inp.placeholder = '예: 1(1코어 출입문우측), 2';
+    inp.style.cssText = 'flex:1;padding:6px 8px;font-size:.88rem;border:1px solid #ccc;border-radius:8px;resize:none;overflow:hidden;line-height:1.4;font-family:sans-serif;';
+    const vals = floorData.hasOwnProperty(dong) ? floorData[dong] : null;
+    inp.value = Array.isArray(vals) ? vals.join(', ') : '';
+    const autoResize = () => { inp.style.height = 'auto'; inp.style.height = inp.scrollHeight + 'px'; };
+    inp.oninput = autoResize;
     row.appendChild(lbl);
     row.appendChild(inp);
     form.appendChild(row);
+    setTimeout(autoResize, 0);
   });
 };
 

@@ -155,6 +155,16 @@ const koNumToDigit = s => {
   return s.replace(/십([1-9])/g, (_, d) => '1' + d).replace(/십/g, '10').replace(/[공영일이삼사오육칠팔구]/g, m => map[m] || m);
 };
 
+const fixCoreTerms = s => {
+  return String(s || '')
+    .replace(/(?:일|한|1)\s*(?:코어|코아|고어|고아|쿼어)/gi, '1코어')
+    .replace(/(?:이|두|2)\s*(?:코어|코아|고어|고아|쿼어)/gi, '2코어')
+    .replace(/(?:삼|세|3)\s*(?:코어|코아|고어|고아|쿼어)/gi, '3코어')
+    .replace(/(?:사|네|4)\s*(?:코어|코아|고어|고아|쿼어)/gi, '4코어')
+    .replace(/(\d+)\s*(?:코아|고어|고아|쿼어)/gi, '$1코어')
+    .replace(/(?:코아|고어|쿼어)/gi, '코어');
+};
+
 $('pitMic').onclick = async () => {
   $('pitMic').classList.add('on'); $('pitMic').textContent = '🔴';
   log('피트 번호만 말씀하세요 (예: 43 또는 43번)');
@@ -173,12 +183,10 @@ $('cntMic').onclick = async () => {
   let t = await listenOnce(7);
   $('cntMic').classList.remove('on'); $('cntMic').textContent = '🎤';
   if (!t) { log('내용 음성 없음'); return; }
-  let clean = t.replace(/^내용\s*/, '').trim();
+  let clean = fixCoreTerms(t.replace(/^내용\s*/, '').trim());
   $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log('내용 입력: ' + clean);
 };
 
-
-<!--  @@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 let wasDragged = false;
 $('micBtn').addEventListener('mousedown', e => e.preventDefault());
 
@@ -190,6 +198,10 @@ const insertAtCursor = (el, text) => {
   const nextPos = start + text.length;
   el.focus();
   try { el.setSelectionRange(nextPos, nextPos); } catch (e) {}
+  if (el.tagName === 'TEXTAREA') {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
 };
 
 $('micBtn').onclick = async () => {
@@ -212,7 +224,7 @@ $('micBtn').onclick = async () => {
   $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤음성';
   if (!t) { log('음성이 인식되지 않았습니다'); return; }
 
-  const cleanText = t.trim();
+  const cleanText = fixCoreTerms(t.trim());
   log('인식됨: ' + cleanText);
 
   if (targetInput.id === 'pit') {
@@ -221,8 +233,9 @@ $('micBtn').onclick = async () => {
     targetInput.dispatchEvent(new Event('input', { bubbles: true }));
     autoSelectDongByPit(targetInput.value, 'voice');
   } else if (targetInput.classList.contains('pit-edit-in')) {
-    let nums = koNumToDigit(cleanText).replace(/번/g, '').trim().split(/[\s,]+/).filter(Boolean).join(', ');
-    insertAtCursor(targetInput, nums);
+    const noCommaText = cleanText.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    const wrappedText = '(' + noCommaText + ')';
+    insertAtCursor(targetInput, wrappedText);
     speakNow('입력 완료');
   } else {
     insertAtCursor(targetInput, cleanText);
@@ -230,7 +243,6 @@ $('micBtn').onclick = async () => {
     speakNow('입력 완료');
   }
 };
-
 const add = fl => Array.from(fl).forEach(f => {
   let objUrl = URL.createObjectURL(f);
   let im = new Image();
