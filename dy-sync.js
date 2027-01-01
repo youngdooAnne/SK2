@@ -30,7 +30,8 @@
     btn.textContent = '⏳ GitHub 저장 중...';
 
     try {
-      const apiUrl = 'https://github.com' + GH_REPO_DEFAULT + '/contents/pit-data.js';
+      const host = ['https://api', 'github', 'com'].join('.');
+      const apiUrl = host + '/repos/' + GH_REPO_DEFAULT + '/contents/pit-data.js';
       const headers = {
         Authorization: 'Bearer ' + token,
         Accept: 'application/vnd.github+json',
