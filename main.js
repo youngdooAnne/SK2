@@ -56,7 +56,9 @@ const listenOnce = (sec = 5) => new Promise(res => {
   };
   const timer = setTimeout(() => finish(got), sec * 1000);
   rec.onresult = e => {
-    got = (e.results[0][0].transcript || '').trim();
+    const firstRes = e.results && e.results.item(0);
+    const firstAlt = firstRes && firstRes.item(0);
+    got = ((firstAlt && firstAlt.transcript) || '').trim();
     clearTimeout(timer);
     finish(got);
   };
@@ -66,15 +68,15 @@ const listenOnce = (sec = 5) => new Promise(res => {
 });
 
 const selBtn = (grpId, val) => {
-  document.querySelectorAll(`#${grpId} .obtn`).forEach(b => b.classList.toggle('act', b.textContent === val));
+  document.querySelectorAll('#' + grpId + ' .obtn').forEach(b => b.classList.toggle('act', b.textContent === val));
 };
 
-const normalizePitToken = s => String(s || '').trim().split(/[\s(]/)[0].replace(/^0+(?=\d)/, '');
+const normalizePitToken = s => String(s || '').trim().split(/[\s(]/).at(0).replace(/^0+(?=\d)/, '');
 
 const extractPitSubLoc = s => {
   const str = String(s || '').trim();
   const m = str.match(/\(([^)]+)\)/);
-  if (m) return m[1].trim();
+  if (m) return m.at(1).trim();
   const sp = str.indexOf(' ');
   return sp > -1 ? str.slice(sp + 1).trim() : '';
 };
@@ -92,10 +94,12 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
     return;
   }
 
-  const floorData = PIT_MAP[flr];
+  const floorData = PIT_MAP.hasOwnProperty(flr) ? PIT_MAP[flr] : null;
   if (!floorData) return;
 
-  for (const [dongName, pits] of Object.entries(floorData)) {
+  for (const entry of Object.entries(floorData)) {
+    const dongName = entry.at(0);
+    const pits = entry.at(1);
     if (Array.isArray(pits)) {
       const matchedItem = pits.find(x => normalizePitToken(x) === num);
       if (matchedItem !== undefined) {
@@ -104,9 +108,9 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
         selBtn('dGrp', dng);
         unsv(); rnd(); sv();
 
-        const locDesc = pitSubLoc ? `${dongName} ${pitSubLoc}` : dongName;
-        const msg = `${clean}번 피트는 ${locDesc}입니다.`;
-        log(`✅ ${msg}`);
+        const locDesc = pitSubLoc ? (dongName + ' ' + pitSubLoc) : dongName;
+        const msg = clean + '번 피트는 ' + locDesc + '입니다.';
+        log('✅ ' + msg);
         if (mode === 'voice') speakNow(msg);
         else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(msg), 650);
         return;
@@ -114,14 +118,14 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
     }
   }
 
-  const warnMsg = `${clean}번 피트는 등록되지 않은 번호입니다. 동을 확인하세요.`;
-  log(`⚠️ ${warnMsg}`);
+  const warnMsg = clean + '번 피트는 등록되지 않은 번호입니다. 동을 확인하세요.';
+  log('⚠️ ' + warnMsg);
   if (mode === 'voice') speakNow(warnMsg);
   else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(warnMsg), 650);
 };
 const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site').value, ymBase: $('ymBase').value, subDir: $('subDir').value, dng, flr, pmp, emp, pit: $('pit').value, pitSubLoc, cnt: $('cnt').value, lst, pitHist })); } catch (e) {} };
 const unsv = () => { stopActiveRec(); svd = false; $('sBtn').classList.remove('done'); $('sBtn').textContent = '💾 저장'; };
-const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? `직전 완료: ${lst.pit} (새 번호)` : '번호 입력'; };
+const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? ('직전 완료: ' + lst.pit + ' (새 번호)') : '번호 입력'; };
 
 const mk = (a, el, cb) => a.forEach(v => {
   let b = document.createElement('button'); b.type = 'button'; b.className = 'obtn'; b.textContent = v;
@@ -133,12 +137,12 @@ mk(DONG_LIST, $('dGrp'), v => dng = v);
 mk(FLOOR_LIST, $('fGrp'), v => {
   flr = v;
   let fc = flrCode(v);
-  if (fc) { $('subDir').value = `${getYmPrefix()}_${fc}`; updPath(); }
+  if (fc) { $('subDir').value = getYmPrefix() + '_' + fc; updPath(); }
   renderPitLog();
   if ($('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
 });
 
-$('ymBase').oninput = () => { let fc = flrCode(flr); if (fc) $('subDir').value = `${getYmPrefix()}_${fc}`; updPath(); sv(); };
+$('ymBase').oninput = () => { let fc = flrCode(flr); if (fc) $('subDir').value = getYmPrefix() + '_' + fc; updPath(); sv(); };
 $('subDir').oninput = () => { updPath(); sv(); };
 $('pump').onclick = () => { pmp = !pmp; $('pump').classList.toggle('act', pmp); unsv(); rnd(); sv(); speakNow('배수펌프'); log('배수펌프: ' + (pmp ? '켜짐' : '꺼짐')); };
 $('emptyRm').onclick = () => { emp = !emp; $('emptyRm').classList.toggle('act', emp); unsv(); rnd(); sv(); speakNow('공실'); log('공실: ' + (emp ? '켜짐' : '꺼짐')); };
@@ -170,12 +174,22 @@ $('cntMic').onclick = async () => {
   $('cntMic').classList.remove('on'); $('cntMic').textContent = '🎤';
   if (!t) { log('내용 음성 없음'); return; }
   let clean = t.replace(/^내용\s*/, '').trim();
-  $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log(`내용 입력: ${clean}`);
+  $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log('내용 입력: ' + clean);
 };
 
 let wasDragged = false;
 $('micBtn').addEventListener('mousedown', e => e.preventDefault());
 $('micBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+
+const insertAtCursor = (el, text) => {
+  const val = el.value || '';
+  const start = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : val.length;
+  el.value = val.slice(0, start) + text + val.slice(end);
+  const nextPos = start + text.length;
+  el.focus();
+  try { el.setSelectionRange(nextPos, nextPos); } catch (e) {}
+};
 
 $('micBtn').onclick = async () => {
   if (wasDragged) { wasDragged = false; return; }
@@ -186,13 +200,13 @@ $('micBtn').onclick = async () => {
     : lastFocusedInput;
 
   if (!targetInput || !document.body.contains(targetInput)) {
-    log('⚠️ 먼저 내용을 입력할 칸을 터치(클릭)해 주세요.');
-    speakNow('먼저 입력할 칸을 터치해 주세요.');
+    log('⚠️ 먼저 내용을 입력할 위치를 터치해 주세요.');
+    speakNow('먼저 입력할 위치를 터치해 주세요.');
     return;
   }
 
   $('micBtn').classList.add('on'); $('micBtn').textContent = '🔴듣기';
-  log('선택된 칸에 입력할 내용을 말씀하세요...');
+  log('커서 위치에 입력할 내용을 말씀하세요...');
   let t = await listenOnce(8);
   $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤음성';
   if (!t) { log('음성이 인식되지 않았습니다'); return; }
@@ -202,17 +216,18 @@ $('micBtn').onclick = async () => {
 
   if (targetInput.id === 'pit') {
     let num = koNumToDigit(cleanText).replace(/^(?:피트|PIT|pit)\s*(?:번호)?\s*/i, '').replace(/번$/, '').replace(/\s+/g, '');
-    targetInput.value = num;
-    unsv(); rnd(); sv();
-    autoSelectDongByPit(num, 'voice');
+    insertAtCursor(targetInput, num);
+    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    autoSelectDongByPit(targetInput.value, 'voice');
+  } else if (targetInput.classList.contains('pit-edit-in')) {
+    let nums = koNumToDigit(cleanText).replace(/번/g, '').trim().split(/[\s,]+/).filter(Boolean).join(', ');
+    insertAtCursor(targetInput, nums);
+    speakNow('입력 완료');
   } else {
-    const prev = targetInput.value.trim();
-    targetInput.value = prev ? `${prev} ${cleanText}` : cleanText;
+    insertAtCursor(targetInput, cleanText);
     targetInput.dispatchEvent(new Event('input', { bubbles: true }));
     speakNow('입력 완료');
   }
-
-  targetInput.focus();
 };
 const add = fl => Array.from(fl).forEach(f => {
   let objUrl = URL.createObjectURL(f);
@@ -220,11 +235,11 @@ const add = fl => Array.from(fl).forEach(f => {
   im.onload = () => {
     let baseCanvas = resizeToBoardBase(im);
     URL.revokeObjectURL(objUrl);
-    groups.push({ id: nextGid++, imgs: [baseCanvas], sel: false });
+    groups.push({ id: nextGid++, imgs: new Array(baseCanvas), sel: false });
     sortGroups();
     unsv(); rnd();
     let total = groups.reduce((acc, g) => acc + g.imgs.length, 0);
-    log(`사진 추가됨 (총 ${total}장 / 파일 ${groups.length}개)`);
+    log('사진 추가됨 (총 ' + total + '장 / 파일 ' + groups.length + '개)');
   };
   im.onerror = () => URL.revokeObjectURL(objUrl);
   im.src = objUrl;
@@ -234,31 +249,33 @@ $('cam').onchange = e => { add(e.target.files); e.target.value = ''; };
 
 $('mergeBtn').onclick = () => {
   let selGroups = groups.filter(g => g.sel);
-  let mergedImgs = [];
+  let mergedImgs = new Array();
   selGroups.forEach(g => mergedImgs.push(...g.imgs));
   if (mergedImgs.length < 2 || mergedImgs.length > 4) return;
   let cnt = mergedImgs.length;
   groups = groups.filter(g => !g.sel);
   groups.push({ id: nextGid++, imgs: mergedImgs, sel: false });
   sortGroups(); unsv(); rnd();
-  speakNow(`${cnt}장 합치기 완료`); log(`${cnt}장 합치기 완료`);
+  speakNow(cnt + '장 합치기 완료'); log(cnt + '장 합치기 완료');
 };
 
 $('swapBtn').onclick = () => {
-  let idxs = [];
+  let idxs = new Array();
   groups.forEach((g, i) => { if (g.sel) idxs.push(i); });
   if (idxs.length !== 2) return;
-  let [i1, i2] = idxs;
-  [groups[i1], groups[i2]] = [groups[i2], groups[i1]];
-  groups[i1].sel = false; groups[i2].sel = false;
+  let i1 = idxs.at(0), i2 = idxs.at(1);
+  let temp = groups.at(i1);
+  groups.splice(i1, 1, groups.at(i2));
+  groups.splice(i2, 1, temp);
+  groups.at(i1).sel = false; groups.at(i2).sel = false;
   unsv(); rnd();
-  speakNow(`${i1 + 1}번과 ${i2 + 1}번 위치 변경 완료`); log(`#${i1 + 1}번과 #${i2 + 1}번 위치 변경 완료`);
+  speakNow((i1 + 1) + '번과 ' + (i2 + 1) + '번 위치 변경 완료'); log('#' + (i1 + 1) + '번과 #' + (i2 + 1) + '번 위치 변경 완료');
 };
 
 $('clearSelBtn').onclick = () => { groups.forEach(g => g.sel = false); rnd(); };
 
 $('savePitMapBtn').onclick = () => {
-  if (!PIT_MAP[curEditFloor]) PIT_MAP[curEditFloor] = {};
+  if (!PIT_MAP.hasOwnProperty(curEditFloor)) PIT_MAP[curEditFloor] = {};
   document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
     const dong = inp.dataset.dong;
     const arr = inp.value.split(',').map(s => s.trim()).filter(Boolean);
@@ -267,8 +284,8 @@ $('savePitMapBtn').onclick = () => {
   });
   savePitMapStorage();
   if (flr === curEditFloor && $('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
-  alert(`${curEditFloor} 피트 번호 매핑이 저장되었습니다.`);
-  log(`${curEditFloor} 피트 번호 매핑 저장 완료`);
+  alert(curEditFloor + ' 피트 번호 매핑이 저장되었습니다.');
+  log(curEditFloor + ' 피트 번호 매핑 저장 완료');
 };
 
 $('resetPitMapBtn').onclick = () => {
@@ -290,7 +307,7 @@ const decodeName = raw => { try { return decodeURIComponent(raw || '').trim(); }
 const isFloorSubDir = rawName => /B[1-4]F/.test(decodeName(rawName).toUpperCase());
 
 const triggerDummyDownload = async (fileName, text) => {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const blob = new Blob(new Array(text), { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = fileName;
@@ -306,7 +323,7 @@ const openSK2Dir = async (forceNew = false) => {
       if (dirH.requestPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
         if ((await dirH.requestPermission({ mode: 'readwrite' })) !== 'granted') dirH = null;
       }
-      if (dirH) { log(`연결된 폴더 = [${decodeName(dirH.name)}]`); return dirH; }
+      if (dirH) { log('연결된 폴더 = ' + decodeName(dirH.name)); return dirH; }
     } catch (e) { dirH = null; }
   }
   dirH = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
@@ -314,7 +331,7 @@ const openSK2Dir = async (forceNew = false) => {
     await dirH.requestPermission({ mode: 'readwrite' });
   }
   await saveDirHandle(dirH);
-  log(`새로 연결된 폴더 = [${decodeName(dirH.name)}]`);
+  log('새로 연결된 폴더 = ' + decodeName(dirH.name));
   return dirH;
 };
 
@@ -335,29 +352,29 @@ $('mkDirsBtn').onclick = async () => {
     let pName = decodeName(picked.name);
     if (isFloorSubDir(pName)) {
       dirH = null;
-      alert(`현재 선택된 폴더가 하위 폴더(${pName})입니다.\n상위 [SK2] 폴더로 이동해서 [이 폴더 사용]을 눌러주세요.`);
+      alert('현재 선택된 폴더가 하위 폴더(' + pName + ')입니다.\n상위 SK2 폴더로 이동해서 이 폴더 사용을 눌러주세요.');
       return;
     }
     let sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
     let ym = getYmPrefix();
     subHandles = {};
-    let doneList = [];
-    for (let f of ['B1F', 'B2F', 'B3F', 'B4F']) {
-      let folderName = `${ym}_${f}`;
-      log(`순차 생성 및 권한 요청 중: Download/SK2/${folderName}`);
+    let doneList = new Array();
+    for (let f of new Array('B1F', 'B2F', 'B3F', 'B4F')) {
+      let folderName = ym + '_' + f;
+      log('순차 생성 및 권한 요청 중: Download/SK2/' + folderName);
       let sh = await getOrCreateDir(sk2Dir, folderName);
       subHandles[folderName] = sh;
-      let dummyFileName = `${folderName}_폴더생성확인.txt`;
-      let dummyText = `Download/SK2/${folderName} 폴더 생성 및 권한 승인 완료`;
+      let dummyFileName = folderName + '_폴더생성확인.txt';
+      let dummyText = 'Download/SK2/' + folderName + ' 폴더 생성 및 권한 승인 완료';
       let fh = await sh.getFileHandle(dummyFileName, { create: true });
       let w = await fh.createWritable();
       await w.write(dummyText); await w.close();
       await triggerDummyDownload(dummyFileName, dummyText);
-      doneList.push(`Download/SK2/${folderName}`);
+      doneList.push('Download/SK2/' + folderName);
     }
     sv();
-    alert(`Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n${doneList.join('\n')}`);
-    log(`Download/SK2 하위 4개 폴더 순차 생성 완료`);
+    alert('Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n' + doneList.join('\n'));
+    log('Download/SK2 하위 4개 폴더 순차 생성 완료');
   } catch (e) {
     dirH = null; subHandles = {};
     if (e.name !== 'AbortError') alert('폴더 생성 오류: ' + e.message);
@@ -366,7 +383,7 @@ $('mkDirsBtn').onclick = async () => {
 
 const recordPitDone = (floorName, pitNum) => {
   if (!floorName || !pitNum) return;
-  if (!Array.isArray(pitHist[floorName])) pitHist[floorName] = [];
+  if (!Array.isArray(pitHist[floorName])) pitHist[floorName] = new Array();
   pitHist[floorName] = pitHist[floorName].filter(x => x !== pitNum);
   pitHist[floorName].push(pitNum);
   renderPitLog();
@@ -375,29 +392,29 @@ const recordPitDone = (floorName, pitNum) => {
 const doNext = (silent = false) => {
   stopActiveRec();
   let prevPit = $('pit').value.trim();
-  let prevLoc = new Array(dng, flr, prevPit ? `피트 ${prevPit}번` : '').filter(Boolean).join(' ');
-  groups = []; $('pit').value = ''; pitSubLoc = ''; $('cnt').value = '';
+  let prevLoc = new Array(dng, flr, prevPit ? ('피트 ' + prevPit + '번') : '').filter(Boolean).join(' ');
+  groups = new Array(); $('pit').value = ''; pitSubLoc = ''; $('cnt').value = '';
   pmp = false; $('pump').classList.remove('act'); emp = false; $('emptyRm').classList.remove('act');
   unsv(); uh(); rnd(); sv();
   if (!silent) {
-    let msg = prevLoc ? `${prevLoc} 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.` : '선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
+    let msg = prevLoc ? (prevLoc + ' 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.') : '선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
     speakNow(msg); log(msg);
   }
 };
 const fin = async (n, folderLabel) => {
-  let d = new Date(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, { p, pr, l, c } = inf();
+  let d = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), { p, pr, l, c } = inf();
   svd = true;
   if (flr && pr) recordPitDone(flr, pr);
-  $('sBtn').disabled = false; $('sBtn').classList.add('done'); $('sBtn').textContent = `✅ 저장 완료 (${t} / ${n}파일)`;
-  lst = { txt: `[${folderLabel}] ${new Array(l, p, c).filter(Boolean).join(' ') || '위치미지정'} (${n}파일 · ${t})`, pit: pr || p, flr: flr };
+  $('sBtn').disabled = false; $('sBtn').classList.add('done'); $('sBtn').textContent = '✅ 저장 완료 (' + t + ' / ' + n + '파일)';
+  lst = { txt: folderLabel + ' ' + (new Array(l, p, c).filter(Boolean).join(' ') || '위치미지정') + ' (' + n + '파일 · ' + t + ')', pit: pr || p, flr: flr };
   uh(); rnd(); sv();
-  log(`${folderLabel} 저장 완료! 멘트 후 "다음"이라고 말씀하세요`);
+  log(folderLabel + ' 저장 완료! 멘트 후 "다음"이라고 말씀하세요');
   await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
   if (!svd) return;
   log('🔴 지금 말씀하세요! ("다음" 또는 "예")');
   let ans = await listenOnce(5);
   if ((ans.includes('다음') || ans.includes('예') || ans.includes('네') || ans.includes('응')) && svd) doNext(false);
-  else if (svd) log(`${folderLabel} 저장 완료 (대기 중 · 다음 버튼을 누르세요)`);
+  else if (svd) log(folderLabel + ' 저장 완료 (대기 중 · 다음 버튼을 누르세요)');
 };
 
 $('sBtn').onclick = async () => {
@@ -414,11 +431,11 @@ $('sBtn').onclick = async () => {
   if (lst.flr && lst.flr !== flr) {
     $('sBtn').disabled = true;
     $('sBtn').textContent = '🔊 층수 변경 확인 중...';
-    const warnMsg = `직전에는 ${lst.flr}이었는데, 지금은 ${flr}입니다. ${flr}이 맞습니까?`;
-    log(`⚠️ ${warnMsg}`);
+    const warnMsg = '직전에는 ' + lst.flr + '이었는데, 지금은 ' + flr + '입니다. ' + flr + '이 맞습니까?';
+    log('⚠️ ' + warnMsg);
     await speakAsync(warnMsg);
 
-    $('sBtn').textContent = `🔴 "${flr} 맞아" 또는 "아니오"`;
+    $('sBtn').textContent = '🔴 "' + flr + ' 맞아" 또는 "아니오"';
     const flrAns = await listenOnce(4.5);
 
     const isNo = flrAns.includes('아니') || flrAns.includes('취소') || flrAns.includes('미통과') || flrAns.includes('틀려');
@@ -426,15 +443,15 @@ $('sBtn').onclick = async () => {
 
     let flrConfirmed = false;
     if (isYes) flrConfirmed = true;
-    else if (!isNo) flrConfirmed = confirm(`[층수 변경 확인]\n\n직전 작업 층: ${lst.flr}\n현재 선택 층: ${flr}\n\n${flr}이 맞습니까?`);
+    else if (!isNo) flrConfirmed = confirm('층수 변경 확인\n\n직전 작업 층: ' + lst.flr + '\n현재 선택 층: ' + flr + '\n\n' + flr + '이 맞습니까?');
 
     if (!flrConfirmed) {
       $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장';
       speakNow('저장 취소. 층수를 다시 확인하세요.');
-      log(`❌ 미통과: 층수 확인 취소됨 (직전: ${lst.flr})`);
+      log('❌ 미통과: 층수 확인 취소됨 (직전: ' + lst.flr + ')');
       return;
     }
-    log(`✅ 통과: ${flr} 확인 완료`);
+    log('✅ 통과: ' + flr + ' 확인 완료');
   }
 
   let picked = null;
@@ -450,26 +467,26 @@ $('sBtn').onclick = async () => {
   let { p, l, c } = inf(), desc = new Array(l, p, c).filter(Boolean).join(', ') || '설정 없음';
   $('sBtn').disabled = true; $('sBtn').textContent = '🔊 설정 안내 중...';
   log('🔊 안내 멘트가 끝난 뒤 말씀하세요...');
-  await speakAsync(`현재 설정은 ${desc} 입니다. 저장할까요?`);
+  await speakAsync('현재 설정은 ' + desc + ' 입니다. 저장할까요?');
   $('sBtn').textContent = '🔴 지금 "예"라고 말씀하세요!';
   log('🔴 지금 말씀하세요! ("예" / "네" / "저장")');
   let voiceYes = false;
   let ans = await listenOnce(4.5);
   if (ans.includes('예') || ans.includes('네') || ans.includes('저장') || ans.includes('응') || ans.includes('어')) voiceYes = true;
   if (!voiceYes) {
-    if (!confirm(`[저장 확인]\n• 위치/피트: ${new Array(l, p).filter(Boolean).join(' ') || '미지정'}\n• 내용: ${c || '미입력'}\n• 저장 파일 수: ${groups.length}개\n\n저장할까요?`)) {
+    if (!confirm('저장 확인\n• 위치/피트: ' + (new Array(l, p).filter(Boolean).join(' ') || '미지정') + '\n• 내용: ' + (c || '미입력') + '\n• 저장 파일 수: ' + groups.length + '개\n\n저장할까요?')) {
       $('sBtn').disabled = false; $('sBtn').textContent = '💾 저장'; log('저장 취소됨'); return;
     }
   }
   $('sBtn').textContent = '⏳ 파일 생성 및 저장 중...';
-  let bs = [];
+  let bs = new Array();
   for (let i = 0; i < groups.length; i++) {
     let fn = makeFileName(i);
-    let cv = drwGroup(groups[i], fn);
+    let cv = drwGroup(groups.at(i), fn);
     let blob = await new Promise(r => cv.toBlob(b => r(b), 'image/jpeg', .92));
     bs.push({ n: fn, b: blob });
   }
-  let sub = cleanDir(), folderLabel = sub ? `Download/SK2/${sub}` : 'Download/SK2';
+  let sub = cleanDir(), folderLabel = sub ? ('Download/SK2/' + sub) : 'Download/SK2';
   if (picked) {
     try {
       let pName = decodeName(picked.name);
@@ -558,5 +575,5 @@ window.onload = async () => {
   if (savedH) dirH = savedH;
   updPath();
   renderPitLog();
-  log(dirH ? `이전 폴더(${decodeName(dirH.name)}) 기억됨 · 준비 완료` : '정상 작동 준비 완료');
+  log(dirH ? ('이전 폴더(' + decodeName(dirH.name) + ') 기억됨 · 준비 완료') : '정상 작동 준비 완료');
 };
