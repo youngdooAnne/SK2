@@ -466,11 +466,23 @@ const showFloorMapInModal = async fc => {
     curMapUrl = URL.createObjectURL(blob);
     img.src = curMapUrl;
   } else {
-    img.src = DEFAULT_MAP_FILES[fc];
+    const up = fc.toUpperCase();
+    const lo = fc.toLowerCase();
+    const candidates = [
+      `${up}.jpg`, `${up}.JPG`, `${up}.jpeg`, `${up}.png`,
+      `${lo}.jpg`, `${lo}.JPG`, `${lo}.jpeg`, `${lo}.png`
+    ];
+    let idx = 0;
     img.onerror = () => {
-      const name = (FLOOR_MAPS.find(x => x.fc === fc) || {}).label || fc;
-      stage.innerHTML = `<div class="map-empty"><b>${name} (${fc})</b> 기본 배치도(${DEFAULT_MAP_FILES[fc]})를 불러올 수 없습니다.</div>`;
+      idx++;
+      if (idx < candidates.length) {
+        img.src = candidates[idx];
+      } else {
+        const name = (FLOOR_MAPS.find(x => x.fc === fc) || {}).label || fc;
+        stage.innerHTML = `<div class="map-empty"><b>${name} (${fc})</b> 기본 배치도를 불러올 수 없습니다.<br>GitHub 저장소의 파일명과 위치를 확인해 주세요.</div>`;
+      }
     };
+    img.src = candidates[0];
   }
 
   stage.appendChild(img);
