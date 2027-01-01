@@ -38,11 +38,10 @@ const inf = () => {
 };
 
 const makeFileName = idx => {
-  let { pr, c } = inf();
-  let pClean = pr ? `PIT-${pr}` : '';
+  let { c } = inf();
   let fShort = flrCode(flr);
   let cUnder = c.replace(/\s+/g, '_');
-  return new Array(fShort, pClean, dng, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+  return new Array(fShort, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
 };
 
 const drwSingle = (baseCanvas, fileName) => {
