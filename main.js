@@ -1,4 +1,13 @@
 let pitSubLoc = '';
+let lastFocusedInput = null;
+
+document.addEventListener('focusin', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+    if (e.target.type !== 'file' && e.target.type !== 'password') {
+      lastFocusedInput = e.target;
+    }
+  }
+});
 
 const speakNow = txt => {
   if (!('speechSynthesis' in window)) return;
@@ -46,7 +55,11 @@ const listenOnce = (sec = 5) => new Promise(res => {
     }
   };
   const timer = setTimeout(() => finish(got), sec * 1000);
-  rec.onresult = e => { got = (e.results[0][0].transcript || '').trim(); clearTimeout(timer); finish(got); };
+  rec.onresult = e => {
+    got = (e.results[0][0].transcript || '').trim();
+    clearTimeout(timer);
+    finish(got);
+  };
   rec.onerror = () => { clearTimeout(timer); finish(got); };
   rec.onend = () => { clearTimeout(timer); finish(got); };
   try { rec.start(); } catch (e) { clearTimeout(timer); activeRec = null; res(''); }
@@ -161,30 +174,45 @@ $('cntMic').onclick = async () => {
 };
 
 let wasDragged = false;
+$('micBtn').addEventListener('mousedown', e => e.preventDefault());
+$('micBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+
 $('micBtn').onclick = async () => {
   if (wasDragged) { wasDragged = false; return; }
+
+  const activeEl = document.activeElement;
+  const targetInput = (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && activeEl.type !== 'file' && activeEl.type !== 'password')
+    ? activeEl
+    : lastFocusedInput;
+
+  if (!targetInput || !document.body.contains(targetInput)) {
+    log('⚠️ 먼저 내용을 입력할 칸을 터치(클릭)해 주세요.');
+    speakNow('먼저 입력할 칸을 터치해 주세요.');
+    return;
+  }
+
   $('micBtn').classList.add('on'); $('micBtn').textContent = '🔴듣기';
+  log('선택된 칸에 입력할 내용을 말씀하세요...');
   let t = await listenOnce(8);
   $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤음성';
   if (!t) { log('음성이 인식되지 않았습니다'); return; }
-  log('인식됨: ' + t);
-  let dm = t.match(/(10[1-9])동|후문쪽\s*좌측|후문쪽\s*우측/);
-  if (dm) { dng = dm[0].replace(/\s+/g, ''); selBtn('dGrp', dng); }
-  let fm = t.match(/지하\s*([1-4])\s*층/);
-  if (fm) { flr = `지하 ${fm[1]}층`; selBtn('fGrp', flr); $('subDir').value = `${getYmPrefix()}_${flrCode(flr)}`; updPath(); renderPitLog(); }
-  let pm = t.match(/(?:피트|PIT|pit)\s*(?:번호)?\s*([0-9공영일이삼사오육칠팔구십a-zA-Z-]+)/i);
-  if (pm) {
-    $('pit').value = koNumToDigit(pm[1]).replace(/번$/, '');
-    if (!dm) autoSelectDongByPit($('pit').value, 'silent');
+
+  const cleanText = t.trim();
+  log('인식됨: ' + cleanText);
+
+  if (targetInput.id === 'pit') {
+    let num = koNumToDigit(cleanText).replace(/^(?:피트|PIT|pit)\s*(?:번호)?\s*/i, '').replace(/번$/, '').replace(/\s+/g, '');
+    targetInput.value = num;
+    unsv(); rnd(); sv();
+    autoSelectDongByPit(num, 'voice');
+  } else {
+    const prev = targetInput.value.trim();
+    targetInput.value = prev ? `${prev} ${cleanText}` : cleanText;
+    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    speakNow('입력 완료');
   }
-  if (t.includes('배수펌프') || t.includes('펌프실')) { pmp = true; $('pump').classList.add('act'); }
-  if (t.includes('공실')) { emp = true; $('emptyRm').classList.add('act'); }
-  let cm = t.match(/내용\s*(.+)/);
-  if (cm) $('cnt').value = cm[1].trim();
-  unsv(); rnd(); sv();
-  if (t.includes('저장')) { $('sBtn').click(); return; }
-  if (t.includes('다음')) { $('rBtn').click(); return; }
-  speakNow(dng ? `${dng} 입력 완료` : '입력 완료');
+
+  targetInput.focus();
 };
 const add = fl => Array.from(fl).forEach(f => {
   let objUrl = URL.createObjectURL(f);
@@ -258,7 +286,6 @@ $('resetPitHistBtn').onclick = () => {
   pitHist = {}; renderPitLog(); sv();
   log('층별 촬영 완료 피트 기록이 초기화되었습니다');
 };
-
 const decodeName = raw => { try { return decodeURIComponent(raw || '').trim(); } catch (e) { return (raw || '').trim(); } };
 const isFloorSubDir = rawName => /B[1-4]F/.test(decodeName(rawName).toUpperCase());
 
@@ -300,6 +327,7 @@ const getOrCreateDir = async (parentHandle, name) => {
   }
   return h;
 };
+
 $('mkDirsBtn').onclick = async () => {
   if (!('showDirectoryPicker' in window)) return alert('크롬 브라우저에서만 지원됩니다.');
   try {
@@ -356,7 +384,6 @@ const doNext = (silent = false) => {
     speakNow(msg); log(msg);
   }
 };
-
 const fin = async (n, folderLabel) => {
   let d = new Date(), t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, { p, pr, l, c } = inf();
   svd = true;
