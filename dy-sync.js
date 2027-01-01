@@ -30,15 +30,15 @@
     btn.textContent = '⏳ GitHub 저장 중...';
 
     try {
-      const apiUrl = `https://github.com{GH_REPO_DEFAULT}/contents/pit-data.js`;
+      const apiUrl = 'https://github.com' + GH_REPO_DEFAULT + '/contents/pit-data.js';
       const headers = {
-        Authorization: `Bearer ${token}`,
+        Authorization: 'Bearer ' + token,
         Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json'
       };
 
       const getRes = await fetch(apiUrl, { headers });
-      if (!getRes.ok) throw new Error(`파일 조회 실패 (${getRes.status}) - 토큰 권한을 확인하세요.`);
+      if (!getRes.ok) throw new Error('파일 조회 실패 (' + getRes.status + ') - 토큰 권한을 확인하세요.');
       const currentFile = await getRes.json();
 
       const content = 'window.DEFAULT_PIT_MAP = ' + JSON.stringify(PIT_MAP, null, 2) + ';\n';
@@ -46,13 +46,13 @@
         method: 'PUT',
         headers,
         body: JSON.stringify({
-          message: `현장 모바일 수정 (${new Date().toLocaleString('ko-KR')})`,
+          message: '현장 모바일 수정 (' + new Date().toLocaleString('ko-KR') + ')',
           content: toBase64Utf8(content),
           sha: currentFile.sha
         })
       });
 
-      if (!putRes.ok) throw new Error(`GitHub 업로드 실패 (${putRes.status})`);
+      if (!putRes.ok) throw new Error('GitHub 업로드 실패 (' + putRes.status + ')');
 
       alert('✅ GitHub(pit-data.js)에 영구 저장 완료!\n이제 창을 닫거나 다른 폰에서 열어도 그대로 유지됩니다.');
       log('☁️ GitHub pit-data.js 영구 저장 완료');
@@ -62,19 +62,18 @@
     }
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
+  const initGhBox = () => {
     const saveBar = document.querySelector('.pit-save-bar');
-    if (!saveBar) return;
+    if (!saveBar || $('ghTokenInput')) return;
 
     const wrap = document.createElement('div');
     wrap.style.cssText = 'margin-top:10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;';
-    wrap.innerHTML = `
-      <div style="font-size:.8rem;font-weight:700;color:#0f172a;margin-bottom:5px;">☁️ GitHub 영구 동기화 (youngdooAnne/SK2)</div>
-      <div style="display:flex;gap:5px;align-items:center;">
-        <input type="password" id="ghTokenInput" placeholder="토큰(github_pat_...) 붙여넣기" style="flex:1;padding:8px;font-size:.85rem;border:1px solid #94a3b8;border-radius:7px;">
-        <button type="button" id="ghPushBtn" style="padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:7px;font-weight:700;font-size:.82rem;white-space:nowrap;cursor:pointer;">☁️ GitHub에 영구 저장</button>
-      </div>
-    `;
+    wrap.innerHTML =
+      '<div style="font-size:.8rem;font-weight:700;color:#0f172a;margin-bottom:5px;">☁️ GitHub 영구 동기화 (youngdooAnne/SK2)</div>' +
+      '<div style="display:flex;gap:5px;align-items:center;">' +
+        '<input type="password" id="ghTokenInput" placeholder="토큰(github_pat_...) 붙여넣기" style="flex:1;padding:8px;font-size:.85rem;border:1px solid #94a3b8;border-radius:7px;">' +
+        '<button type="button" id="ghPushBtn" style="padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:7px;font-weight:700;font-size:.82rem;white-space:nowrap;cursor:pointer;">☁️ GitHub에 영구 저장</button>' +
+      '</div>';
     saveBar.parentNode.insertBefore(wrap, saveBar.nextSibling);
 
     const savedToken = localStorage.getItem(GH_TOKEN_KEY);
@@ -88,5 +87,11 @@
         log('❌ GitHub 동기화 오류: ' + e.message);
       }
     };
-  });
+  };
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initGhBox);
+  } else {
+    initGhBox();
+  }
 })();
