@@ -177,9 +177,10 @@ $('cntMic').onclick = async () => {
   $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log('내용 입력: ' + clean);
 };
 
+
+<!--  @@@@@@@@@@@@@@@@@@@@@@@@@@@@@
 let wasDragged = false;
 $('micBtn').addEventListener('mousedown', e => e.preventDefault());
-$('micBtn').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 
 const insertAtCursor = (el, text) => {
   const val = el.value || '';
@@ -229,6 +230,7 @@ $('micBtn').onclick = async () => {
     speakNow('입력 완료');
   }
 };
+
 const add = fl => Array.from(fl).forEach(f => {
   let objUrl = URL.createObjectURL(f);
   let im = new Image();
@@ -537,7 +539,7 @@ $('rBtn').onclick = () => {
   btn.addEventListener('pointermove', e => {
     if (!btn.hasPointerCapture(e.pointerId)) return;
     let dx = e.clientX - sx, dy = e.clientY - sy;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) wasDragged = true;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) wasDragged = true;
     if (wasDragged) {
       btn.style.left = Math.max(0, Math.min(window.innerWidth - btn.offsetWidth, bx + dx)) + 'px';
       btn.style.top = Math.max(0, Math.min(window.innerHeight - btn.offsetHeight, by + dy)) + 'px';
