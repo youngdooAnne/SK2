@@ -1,8 +1,10 @@
 *{box-sizing:border-box;font-family:sans-serif}
-body{margin:0;padding:12px 12px 155px;background:#f4f6f8}
+html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#f4f6f8}
+body{padding:12px 12px 155px}
 .box{max-width:600px;margin:auto;background:#fff;padding:16px;border-radius:12px}
 .top-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:6px}
-.top-hdr h1{font-size:1.12rem;margin:0;color:#1a365d;flex:1;text-align:left;white-space:nowrap}
+.top-hdr h1{font-size:1.02rem;margin:0;color:#1a365d;flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 .top-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
 .mini-tool{height:32px;padding:0 8px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;border-radius:8px;font-size:.78rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .gear-btn{width:32px;height:32px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
