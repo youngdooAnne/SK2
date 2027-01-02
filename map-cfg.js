@@ -1,5 +1,43 @@
 const K = 'sk2_voice_v11', PIT_MAP_KEY = 'sk2_pit_map_v1', $ = id => document.getElementById(id);
-const log = m => { $('diag').textContent = '진단: ' + m; };
+const VER_LOG_KEY = 'sk2_ver_logs_v1';
+let diagLines = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VER_LOG_KEY) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch (e) { return []; }
+})();
+
+const renderDiagBox = () => {
+  const el = $('diag');
+  if (!el) return;
+  el.style.maxHeight = '86px';
+  el.style.overflowY = 'auto';
+  el.style.textAlign = 'left';
+  el.style.padding = '7px 10px';
+  el.innerHTML = diagLines.map((line, i) =>
+    `<div style="padding:2px 0;${i === 0 ? 'color:#0f172a;font-weight:700;' : 'color:#64748b;font-weight:400;border-top:1px dashed #cbd5e1;'}">${line}</div>`
+  ).join('');
+  el.scrollTop = 0;
+};
+
+const log = (m, persistVer = false) => {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const entry = `[${hh}:${mm}:${ss}] ${m}`;
+  diagLines.unshift(entry);
+  if (diagLines.length > 40) diagLines.length = 40;
+  if (persistVer) {
+    try {
+      const prev = JSON.parse(localStorage.getItem(VER_LOG_KEY) || '[]');
+      const next = [entry, ...(Array.isArray(prev) ? prev : [])].slice(0, 25);
+      localStorage.setItem(VER_LOG_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+  renderDiagBox();
+};
+
 const DONG_LIST = ['101동','102동','103동','104동','105동','106동','107동','108동','109동','후문쪽좌측','후문쪽우측'];
 const FLOOR_LIST = ['지하 1층','지하 2층','지하 3층','지하 4층'];
 
@@ -66,12 +104,7 @@ const FLOOR_MAPS = [
   { fc: 'B3F', label: '지하 3층' },
   { fc: 'B4F', label: '지하 4층' }
 ];
-let curMapUrl = null, curEditFloor = '지하 1층';
-
-
-//***************************
-
-let cfgMapExpanded = false;
+let curMapUrl = null, curEditFloor = '지하 1층', cfgMapExpanded = false;
 
 const renderCfgList = async () => {
   const box = $('cfgList');
@@ -80,8 +113,7 @@ const renderCfgList = async () => {
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
   toggleBtn.style.cssText = 'width:100%;padding:9px 11px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;font-weight:700;font-size:.86rem;color:#0f172a;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
-toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체</span><span>${cfgMapExpanded ? '▲' : '▼'}</span>`;
-
+  toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체</span><span>${cfgMapExpanded ? '▲' : '▼'}</span>`;
   toggleBtn.onclick = async () => {
     cfgMapExpanded = !cfgMapExpanded;
     await renderCfgList();
@@ -134,7 +166,6 @@ toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체</span><span>${c
     box.appendChild(row);
   }
 };
-
 const renderPitEditForm = floorName => {
   curEditFloor = floorName;
   document.querySelectorAll('#pitEditTabs .petab').forEach(b => b.classList.toggle('act', b.dataset.flr === floorName));
@@ -153,10 +184,13 @@ const renderPitEditForm = floorName => {
     inp.rows = 1;
     inp.className = 'pit-edit-in';
     inp.dataset.dong = dong;
-    inp.placeholder = '예: 1(1코어 출입문우측), 2';
-    inp.style.cssText = 'flex:1;padding:6px 8px;font-size:.88rem;border:1px solid #ccc;border-radius:8px;resize:none;overflow:hidden;line-height:1.4;font-family:sans-serif;';
+    inp.placeholder = '한 줄에 1개씩 입력\n예: 1(1코어 출입문우측)';
+    inp.style.cssText = 'flex:1;padding:6px 8px;font-size:.88rem;border:1px solid #ccc;border-radius:8px;resize:none;overflow:hidden;line-height:1.45;font-family:sans-serif;white-space:pre;';
     const vals = floorData.hasOwnProperty(dong) ? floorData[dong] : null;
-    inp.value = Array.isArray(vals) ? vals.join(', ') : '';
+    const onePerLine = Array.isArray(vals)
+      ? vals.join('\n').split(/[\n,]+/).map(s => s.trim()).filter(Boolean).join('\n')
+      : '';
+    inp.value = onePerLine;
     const autoResize = () => { inp.style.height = 'auto'; inp.style.height = inp.scrollHeight + 'px'; };
     inp.oninput = autoResize;
     row.appendChild(lbl);

@@ -266,8 +266,6 @@ if (camLbl) {
   camLbl.addEventListener('click', () => { ensureWritePermBeforeCam(); });
 }
 
-//*********************************************************************
-
 const saveOriginalToSubDir = async file => {
   if (!('showDirectoryPicker' in window) || !file || file._origSaved) return false;
   try {
@@ -301,10 +299,10 @@ const saveOriginalToSubDir = async file => {
     const ampm = h24 < 12 ? '오전' : '오후';
     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
     const min = String(now.getMinutes()).padStart(2, '0');
-    const sec = String(now.getSeconds()).padStart(2, '0');
+    const sec = now.getSeconds();
     const cs = String(Math.floor(now.getMilliseconds() / 10)).padStart(2, '0');
     const ext = (file.name && file.name.includes('.')) ? file.name.slice(file.name.lastIndexOf('.')) : '.jpg';
-    const origName = `${yy}.${mm}.${dd} ${ampm} ${h12}-${min}-${sec}.${cs}${ext}`;
+    const origName = `${yy}.${mm}.${dd} ${ampm} ${h12}시 ${min}분 ${sec}초.${cs}${ext}`;
 
     const fh = await origDir.getFileHandle(origName, { create: true });
     const w = await fh.createWritable();
@@ -318,7 +316,6 @@ const saveOriginalToSubDir = async file => {
     return false;
   }
 };
-
 
 const add = fl => Array.from(fl).forEach(f => {
   saveOriginalToSubDir(f);
@@ -374,7 +371,7 @@ $('savePitMapBtn').onclick = () => {
   if (!PIT_MAP.hasOwnProperty(curEditFloor)) PIT_MAP[curEditFloor] = {};
   document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
     const dong = inp.dataset.dong;
-    const arr = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+    const arr = inp.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
     if (arr.length) PIT_MAP[curEditFloor][dong] = arr;
     else delete PIT_MAP[curEditFloor][dong];
   });
@@ -676,6 +673,13 @@ window.onload = async () => {
   if (savedH) dirH = savedH;
   updPath();
   renderPitLog();
-  log('[v0102-1416] ' + (dirH ? ('이전 폴더(' + decodeName(dirH.name) + ') 기억됨 · 준비 완료') : '정상 작동 준비 완료'));
-
+  const curVerTag = 'v0102-1508 (수정파일: style.css, map-cfg.js, dy-sync.js, main.js)';
+  const lastVer = localStorage.getItem('sk2_last_ver_tag');
+  if (lastVer !== curVerTag) {
+    localStorage.setItem('sk2_last_ver_tag', curVerTag);
+    log('🚀 업데이트 적용: ' + curVerTag, true);
+  } else {
+    renderDiagBox();
+  }
+  log(dirH ? ('이전 폴더(' + decodeName(dirH.name) + ') 기억됨 · 준비 완료') : '정상 작동 준비 완료');
 };

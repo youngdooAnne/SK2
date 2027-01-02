@@ -124,7 +124,7 @@
       const dong = inp.dataset.dong;
       if (!dong) return;
       const raw = String(inp.value || '').normalize('NFC');
-      const arr = raw.split(',').map(s => s.trim()).filter(Boolean);
+      const arr = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
       if (arr.length) PIT_MAP[targetFloor][dong] = arr;
       else delete PIT_MAP[targetFloor][dong];
     });
