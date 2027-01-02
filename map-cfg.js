@@ -68,9 +68,27 @@ const FLOOR_MAPS = [
 ];
 let curMapUrl = null, curEditFloor = '지하 1층';
 
+
+//***************************
+
+let cfgMapExpanded = false;
+
 const renderCfgList = async () => {
   const box = $('cfgList');
   box.innerHTML = '';
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.style.cssText = 'width:100%;padding:9px 11px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;font-weight:700;font-size:.86rem;color:#0f172a;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
+  toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체 (기본 접힘)</span><span>${cfgMapExpanded ? '▲ 접기' : '▼ 펼치기'}</span>`;
+  toggleBtn.onclick = async () => {
+    cfgMapExpanded = !cfgMapExpanded;
+    await renderCfgList();
+  };
+  box.appendChild(toggleBtn);
+
+  if (!cfgMapExpanded) return;
+
   for (const item of FLOOR_MAPS) {
     const savedBlob = await loadFloorMap(item.fc);
     const row = document.createElement('div');

@@ -266,6 +266,8 @@ if (camLbl) {
   camLbl.addEventListener('click', () => { ensureWritePermBeforeCam(); });
 }
 
+//*********************************************************************
+
 const saveOriginalToSubDir = async file => {
   if (!('showDirectoryPicker' in window) || !file || file._origSaved) return false;
   try {
@@ -291,15 +293,18 @@ const saveOriginalToSubDir = async file => {
       }
     }
     const origDir = await getOrCreateDir(td, '원본백업');
-    const { p, sub: pitSub, c } = inf();
-    const fShort = flrCode(flr);
-    const dongFull = dng ? (pitSub ? (dng + pitSub) : dng) : (pitSub || '');
-    const cUnder = c.replace(/\s+/g, '_');
     const now = new Date();
-    const hms = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const h24 = now.getHours();
+    const ampm = h24 < 12 ? '오전' : '오후';
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const sec = String(now.getSeconds()).padStart(2, '0');
+    const cs = String(Math.floor(now.getMilliseconds() / 10)).padStart(2, '0');
     const ext = (file.name && file.name.includes('.')) ? file.name.slice(file.name.lastIndexOf('.')) : '.jpg';
-    const baseName = new Array(fShort, p, dongFull, cUnder, hms).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '');
-    const origName = (baseName || ('원본_' + hms)) + ext;
+    const origName = `${yy}.${mm}.${dd} ${ampm} ${h12}-${min}-${sec}.${cs}${ext}`;
 
     const fh = await origDir.getFileHandle(origName, { create: true });
     const w = await fh.createWritable();
@@ -313,6 +318,7 @@ const saveOriginalToSubDir = async file => {
     return false;
   }
 };
+
 
 const add = fl => Array.from(fl).forEach(f => {
   saveOriginalToSubDir(f);
