@@ -208,5 +208,9 @@ window.DEFAULT_PIT_MAP = {
       "46",
       "47"
     ]
+  },
+  "_FOLDER_META": {
+    "activeYm": "26년01월",
+    "createdYmList": []
   }
 };
