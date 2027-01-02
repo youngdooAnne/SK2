@@ -1,6 +1,12 @@
 (() => {
   const GH_TOKEN_KEY = 'sk2_gh_token_v1';
   const GH_REPO_DEFAULT = 'youngdooAnne/SK2';
+  const TOKEN_FILE_NAME = 'sk2_token.txt';
+
+  const getApiUrl = () => {
+    const host = new Array('https://api', 'github', 'com').join('.');
+    return host + '/repos/' + GH_REPO_DEFAULT + '/contents/pit-data.js';
+  };
 
   const toBase64Utf8 = str => {
     const bytes = new TextEncoder().encode(str);
@@ -9,10 +15,103 @@
     return btoa(bin);
   };
 
+  const fromBase64Utf8 = b64 => {
+    const clean = String(b64 || '').replace(/\s+/g, '');
+    const bin = atob(clean);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  };
+
+  const getSk2FolderHandle = async () => {
+    if (typeof loadDirHandle !== 'function') return null;
+    const h = await loadDirHandle();
+    if (!h) return null;
+    try {
+      if (h.requestPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+        if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return null;
+      }
+      const name = (h.name || '').toLowerCase();
+      if (name === 'sk2') return h;
+      if (/b[1-4]f/i.test(name)) return null;
+      return await h.getDirectoryHandle('SK2', { create: true });
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const saveTokenToPhoneFile = async token => {
+    try { localStorage.setItem(GH_TOKEN_KEY, token); } catch (e) {}
+    const sk2Dir = await getSk2FolderHandle();
+    if (!sk2Dir) return false;
+    try {
+      const fh = await sk2Dir.getFileHandle(TOKEN_FILE_NAME, { create: true });
+      const w = await fh.createWritable();
+      await w.write(token);
+      await w.close();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const loadTokenFromPhoneFile = async () => {
+    try {
+      const sk2Dir = await getSk2FolderHandle();
+      if (sk2Dir) {
+        const fh = await sk2Dir.getFileHandle(TOKEN_FILE_NAME, { create: false });
+        const file = await fh.getFile();
+        const txt = (await file.text() || '').trim();
+        if (txt) {
+          try { localStorage.setItem(GH_TOKEN_KEY, txt); } catch (e) {}
+          return txt;
+        }
+      }
+    } catch (e) {}
+    try { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) { return ''; }
+  };
+  const parsePitData = code => {
+    const s = code.indexOf('{');
+    const e = code.lastIndexOf('}');
+    if (s === -1 || e <= s) return null;
+    const objStr = code.slice(s, e + 1);
+    try {
+      return JSON.parse(objStr);
+    } catch (_) {
+      return (new Function('return (' + objStr + ')'))();
+    }
+  };
+
+  const pullPitDataFromGitHub = async () => {
+    const token = await loadTokenFromPhoneFile();
+    if (!token) return;
+    if ($('ghTokenInput') && !$('ghTokenInput').value) $('ghTokenInput').value = token;
+    try {
+      const res = await fetch(getApiUrl() + '?t=' + Date.now(), {
+        cache: 'no-store',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          Accept: 'application/vnd.github+json'
+        }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const parsed = parsePitData(fromBase64Utf8(data.content));
+      if (parsed && typeof parsed === 'object') {
+        PIT_MAP = parsed;
+        savePitMapStorage();
+        if (typeof curEditFloor !== 'undefined' && curEditFloor && $('cfgModal') && $('cfgModal').style.display === 'flex') {
+          renderPitEditForm(curEditFloor);
+        }
+        log('☁️ GitHub 최신 pit-data.js 불러오기 완료');
+      }
+    } catch (e) {}
+  };
+
   const syncPitDataToGitHub = async () => {
     const token = ($('ghTokenInput').value || '').trim();
     if (!token) return alert('GitHub 토큰(github_pat_...)을 먼저 입력해 주세요.');
-    localStorage.setItem(GH_TOKEN_KEY, token);
+    const savedToFile = await saveTokenToPhoneFile(token);
 
     if (typeof curEditFloor !== 'undefined' && curEditFloor) {
       if (!PIT_MAP[curEditFloor]) PIT_MAP[curEditFloor] = {};
@@ -30,21 +129,21 @@
     btn.textContent = '⏳ GitHub 저장 중...';
 
     try {
-      const host = ['https://api', 'github', 'com'].join('.');
-      const apiUrl = host + '/repos/' + GH_REPO_DEFAULT + '/contents/pit-data.js';
+      const apiUrl = getApiUrl();
       const headers = {
         Authorization: 'Bearer ' + token,
         Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json'
       };
 
-      const getRes = await fetch(apiUrl, { headers });
+      const getRes = await fetch(apiUrl + '?t=' + Date.now(), { cache: 'no-store', headers });
       if (!getRes.ok) throw new Error('파일 조회 실패 (' + getRes.status + ') - 토큰 권한을 확인하세요.');
       const currentFile = await getRes.json();
 
       const content = 'window.DEFAULT_PIT_MAP = ' + JSON.stringify(PIT_MAP, null, 2) + ';\n';
       const putRes = await fetch(apiUrl, {
         method: 'PUT',
+        cache: 'no-store',
         headers,
         body: JSON.stringify({
           message: '현장 모바일 수정 (' + new Date().toLocaleString('ko-KR') + ')',
@@ -55,7 +154,9 @@
 
       if (!putRes.ok) throw new Error('GitHub 업로드 실패 (' + putRes.status + ')');
 
-      alert('✅ GitHub(pit-data.js)에 영구 저장 완료!\n이제 창을 닫거나 다른 폰에서 열어도 그대로 유지됩니다.');
+      savePitMapStorage();
+      const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 토큰 영구 백업됨)' : '';
+      alert('✅ GitHub(pit-data.js)에 영구 저장 완료!' + fileMsg);
       log('☁️ GitHub pit-data.js 영구 저장 완료');
     } finally {
       btn.disabled = false;
@@ -63,7 +164,7 @@
     }
   };
 
-  const initGhBox = () => {
+  const initGhBox = async () => {
     const saveBar = document.querySelector('.pit-save-bar');
     if (!saveBar || $('ghTokenInput')) return;
 
@@ -77,8 +178,11 @@
       '</div>';
     saveBar.parentNode.insertBefore(wrap, saveBar.nextSibling);
 
-    const savedToken = localStorage.getItem(GH_TOKEN_KEY);
-    if (savedToken) $('ghTokenInput').value = savedToken;
+    const savedToken = await loadTokenFromPhoneFile();
+    if (savedToken) {
+      $('ghTokenInput').value = savedToken;
+      pullPitDataFromGitHub();
+    }
 
     $('ghPushBtn').onclick = async () => {
       try {
