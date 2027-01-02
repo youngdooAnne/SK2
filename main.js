@@ -1,11 +1,24 @@
 let pitSubLoc = '';
 let lastFocusedInput = null;
+let savedSelStart = null;
+let savedSelEnd = null;
 
-document.addEventListener('focusin', e => {
+const rememberCursor = el => {
+  if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+  if (el.type === 'file' || el.type === 'password') return;
+  lastFocusedInput = el;
+  if (typeof el.selectionStart === 'number') {
+    savedSelStart = el.selectionStart;
+    savedSelEnd = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.selectionStart;
+  }
+};
+
+document.addEventListener('focusin', e => rememberCursor(e.target));
+document.addEventListener('keyup', e => rememberCursor(e.target));
+document.addEventListener('mouseup', e => rememberCursor(e.target));
+document.addEventListener('touchend', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-    if (e.target.type !== 'file' && e.target.type !== 'password') {
-      lastFocusedInput = e.target;
-    }
+    setTimeout(() => rememberCursor(e.target), 10);
   }
 });
 
@@ -122,9 +135,9 @@ const updateDongPitBubble = () => {
   const curPitNum = normalizePitToken($('pit').value);
   bubble.innerHTML =
     `<div style="position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#f8fbff;border-left:1px solid #3b82f6;border-top:1px solid #3b82f6;transform:rotate(45deg);"></div>` +
-    `<div style="font-weight:700;font-size:.86rem;color:#1d4ed8;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(59,130,246,.25);display:flex;justify-content:space-between;align-items:center;">` +
-      `<span>📍 ${flr} · ${dng} 피트 (터치하여 선택)</span>` +
-      `<span style="font-size:.76rem;background:#dbeafe;color:#1e40af;padding:1px 7px;border-radius:99px;">총 ${items.length}개</span>` +
+    `<div style="font-weight:700;font-size:.86rem;color:#1d4ed8;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(59,130,246,.25);display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
+      `<span>📍 ${flr} · ${dng} 피트</span>` +
+      `<span style="font-size:.76rem;background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:99px;white-space:nowrap;flex-shrink:0;">총 ${items.length}개</span>` +
     `</div>` +
     `<div id="bubblePitList" style="display:flex;flex-direction:column;gap:3px;"></div>`;
 
@@ -291,15 +304,29 @@ $('cntMic').onclick = async () => {
 
 let wasDragged = false;
 $('micBtn').addEventListener('mousedown', e => e.preventDefault());
+$('micBtn').addEventListener('pointerdown', () => {
+  const act = document.activeElement;
+  if (act && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA') && act.type !== 'file' && act.type !== 'password') {
+    rememberCursor(act);
+  }
+});
 
-const insertAtCursor = (el, text) => {
+const insertAtCursor = (el, text, forcedStart = null, forcedEnd = null) => {
   const val = el.value || '';
-  const start = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
-  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : val.length;
+  const start = typeof forcedStart === 'number'
+    ? Math.max(0, Math.min(val.length, forcedStart))
+    : (typeof el.selectionStart === 'number' ? el.selectionStart : val.length);
+  const end = typeof forcedEnd === 'number'
+    ? Math.max(start, Math.min(val.length, forcedEnd))
+    : (typeof el.selectionEnd === 'number' ? el.selectionEnd : start);
   el.value = val.slice(0, start) + text + val.slice(end);
   const nextPos = start + text.length;
   el.focus();
   try { el.setSelectionRange(nextPos, nextPos); } catch (e) {}
+  savedSelStart = nextPos;
+  savedSelEnd = nextPos;
+  lastFocusedInput = el;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
   if (el.tagName === 'TEXTAREA') {
     el.style.height = 'auto';
     el.style.height = el.scrollHeight + 'px';
@@ -371,6 +398,13 @@ $('micBtn').onclick = async () => {
     return;
   }
 
+  const fixedStart = (activeEl === targetInput && typeof targetInput.selectionStart === 'number')
+    ? targetInput.selectionStart
+    : savedSelStart;
+  const fixedEnd = (activeEl === targetInput && typeof targetInput.selectionEnd === 'number')
+    ? targetInput.selectionEnd
+    : savedSelEnd;
+
   if (targetInput.classList.contains('pit-edit-in')) {
     while (true) {
       $('micBtn').classList.add('on'); $('micBtn').textContent = '🔴듣기';
@@ -397,7 +431,7 @@ $('micBtn').onclick = async () => {
         return;
       }
       const wrappedText = '(' + res.text.replace(/,/g, ' ').replace(/\s+/g, ' ').trim() + ')';
-      insertAtCursor(targetInput, wrappedText);
+      insertAtCursor(targetInput, wrappedText, fixedStart, fixedEnd);
       log('✅ 상세 위치 입력 완료: ' + wrappedText);
       speakNow('입력 완료');
       return;
@@ -415,12 +449,10 @@ $('micBtn').onclick = async () => {
 
   if (targetInput.id === 'pit') {
     let num = koNumToDigit(cleanText).replace(/^(?:피트|PIT|pit)\s*(?:번호)?\s*/i, '').replace(/번$/, '').replace(/\s+/g, '');
-    insertAtCursor(targetInput, num);
-    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    insertAtCursor(targetInput, num, fixedStart, fixedEnd);
     autoSelectDongByPit(targetInput.value, 'voice');
   } else {
-    insertAtCursor(targetInput, cleanText);
-    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    insertAtCursor(targetInput, cleanText, fixedStart, fixedEnd);
     speakNow('입력 완료');
   }
 };
@@ -861,7 +893,7 @@ window.onload = async () => {
   updPath();
   renderPitLog();
   updateDongPitBubble();
-  const curVerTag = 'v0102-1617 (수정파일: main.js - 짧은 음성확인/동 터치 말풍선/피트 터치 자동입력)';
+  const curVerTag = 'v0102-1632 (수정파일: main.js - 상세위치 커서보존/말풍선 총N개 배지 고정)';
   const lastVer = localStorage.getItem('sk2_last_ver_tag');
   if (lastVer !== curVerTag) {
     localStorage.setItem('sk2_last_ver_tag', curVerTag);
