@@ -110,7 +110,7 @@
 
   const syncPitDataToGitHub = async () => {
     const token = ($('ghTokenInput').value || '').trim();
-    if (!token) return alert('GitHub 토큰(github_pat_...)을 먼저 입력해 주세요.');
+    if (!token) return alert('GitHub 토큰(github_pat_...)을 먼저 입력하거나 토큰파일을 불러오세요.');
     const savedToFile = await saveTokenToPhoneFile(token);
 
     if (typeof curEditFloor !== 'undefined' && curEditFloor) {
@@ -155,7 +155,7 @@
       if (!putRes.ok) throw new Error('GitHub 업로드 실패 (' + putRes.status + ')');
 
       savePitMapStorage();
-      const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 토큰 영구 백업됨)' : '';
+      const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 자동 백업됨)' : '';
       alert('✅ GitHub(pit-data.js)에 영구 저장 완료!' + fileMsg);
       log('☁️ GitHub pit-data.js 영구 저장 완료');
     } finally {
@@ -171,12 +171,29 @@
     const wrap = document.createElement('div');
     wrap.style.cssText = 'margin-top:10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;';
     wrap.innerHTML =
-      '<div style="font-size:.8rem;font-weight:700;color:#0f172a;margin-bottom:5px;">☁️ GitHub 영구 동기화 (youngdooAnne/SK2)</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">' +
+        '<span style="font-size:.8rem;font-weight:700;color:#0f172a;">☁️ GitHub 영구 동기화</span>' +
+        '<label style="padding:4px 8px;background:#e2e8f0;color:#0f172a;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer;">📂 토큰파일 불러오기<input type="file" id="ghTokenFileIn" accept=".txt" style="display:none;"></label>' +
+      '</div>' +
       '<div style="display:flex;gap:5px;align-items:center;">' +
-        '<input type="password" id="ghTokenInput" placeholder="토큰(github_pat_...) 붙여넣기" style="flex:1;padding:8px;font-size:.85rem;border:1px solid #94a3b8;border-radius:7px;">' +
+        '<input type="password" id="ghTokenInput" placeholder="토큰 입력 또는 위 버튼으로 파일 선택" style="flex:1;padding:8px;font-size:.85rem;border:1px solid #94a3b8;border-radius:7px;">' +
         '<button type="button" id="ghPushBtn" style="padding:9px 11px;background:#0f172a;color:#fff;border:none;border-radius:7px;font-weight:700;font-size:.82rem;white-space:nowrap;cursor:pointer;">☁️ GitHub에 영구 저장</button>' +
       '</div>';
     saveBar.parentNode.insertBefore(wrap, saveBar.nextSibling);
+
+    $('ghTokenFileIn').onchange = async e => {
+      const f = e.target.files && e.target.files.item(0);
+      if (!f) return;
+      const txt = (await f.text() || '').trim();
+      if (txt) {
+        $('ghTokenInput').value = txt;
+        try { localStorage.setItem(GH_TOKEN_KEY, txt); } catch (err) {}
+        pullPitDataFromGitHub();
+        alert('✅ 토큰 파일(' + f.name + ')을 정상적으로 불러왔습니다!');
+        log('✅ 토큰 파일(' + f.name + ') 불러오기 완료');
+      }
+      e.target.value = '';
+    };
 
     const savedToken = await loadTokenFromPhoneFile();
     if (savedToken) {
