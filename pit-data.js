@@ -213,7 +213,8 @@ window.DEFAULT_PIT_MAP = {
     "activeYm": "27년04월",
     "createdYmList": [
       "26년12월",
-      "27년01월"
+      "27년01월",
+      "27년04월"
     ]
   }
 };
