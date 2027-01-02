@@ -738,31 +738,89 @@ const triggerDummyDownload = async (fileName, text) => {
   await new Promise(r => setTimeout(r, 450));
   URL.revokeObjectURL(url);
 };
-const scanExistingSk2Folders = async rootHandle => {
-  if (!rootHandle) return;
+
+//******************************************************
+
+let ymScanDoneThisSession = false;
+
+const scanExistingSk2Folders = async (rootHandle, askPerm = false) => {
+  if (!rootHandle) return false;
   try {
+    if (rootHandle.queryPermission) {
+      let perm = await rootHandle.queryPermission({ mode: 'readwrite' });
+      if (perm !== 'granted' && askPerm && rootHandle.requestPermission) {
+        perm = await rootHandle.requestPermission({ mode: 'readwrite' });
+      }
+      if (perm !== 'granted') return false;
+    }
     let pName = decodeName(rootHandle.name);
     let sk2Dir = pName.toLowerCase() === 'sk2' ? rootHandle : await rootHandle.getDirectoryHandle('SK2', { create: false });
     let added = false;
     for await (const entry of sk2Dir.values()) {
       if (entry.kind === 'directory') {
         const dName = decodeName(entry.name);
-        const m = dName.match(/^(\d{2}년\d{2}월)_B[1-4]F$/i);
-        if (m && !createdYmList.includes(m.at(1))) {
-          createdYmList.push(m.at(1));
-          added = true;
+        const m = dName.match(/^(\d{2})\s*년\s*(\d{1,2})\s*월/i);
+        if (m) {
+          const normYm = m.at(1) + '년' + m.at(2).padStart(2, '0') + '월';
+          if (!createdYmList.includes(normYm)) {
+            createdYmList.push(normYm);
+            added = true;
+          }
         }
       }
     }
+    ymScanDoneThisSession = true;
     if (added) {
       createdYmList.sort();
-      populateYmSelects(getYmPrefix());
+      updateYmButtonsLabel();
+      updPath();
+      if (openYmType && typeof renderYmPop === 'function') {
+        const curType = openYmType;
+        openYmType = '';
+        renderYmPop(curType);
+      }
       sv();
-      if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
-      log('📂 기존 생성 폴더 자동 인식 완료: ' + createdYmList.join(', '));
+      if (typeof window.pushMetaToGitHub === 'function') await window.pushMetaToGitHub();
+      log('📂 기존 폴더 자동 인식 및 서버 저장 완료: ' + createdYmList.join(', '));
     }
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    return false;
+  }
 };
+
+const triggerScanOnYmClick = async () => {
+  if (ymScanDoneThisSession || !('showDirectoryPicker' in window)) return;
+  if (!dirH) {
+    const saved = await loadDirHandle();
+    if (saved) dirH = saved;
+  }
+  if (!dirH) {
+    try {
+      dirH = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+      if (dirH.requestPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+        await dirH.requestPermission({ mode: 'readwrite' });
+      }
+      await saveDirHandle(dirH);
+      log('새로 연결된 폴더 = ' + decodeName(dirH.name));
+    } catch (e) {
+      return;
+    }
+  }
+  await scanExistingSk2Folders(dirH, true);
+};
+
+(() => {
+  const ymSec = $('ymYearBtn') ? $('ymYearBtn').closest('.sec') : null;
+  if (ymSec) {
+    ymSec.addEventListener('click', e => {
+      if (e.target && e.target.closest('#mkDirsBtn')) return;
+      triggerScanOnYmClick();
+    }, true);
+  }
+})();
+
+
 
 const openSK2Dir = async (forceNew = false) => {
   if (!forceNew && !dirH) { const saved = await loadDirHandle(); if (saved) dirH = saved; }
