@@ -258,14 +258,16 @@ const saveOriginalToSubDir = async file => {
       if (sub) { td = subHandles.hasOwnProperty(sub) ? subHandles[sub] : await getOrCreateDir(sk2Dir, sub); subHandles[sub] = td; }
       else td = sk2Dir;
     }
-    const origDir = await getOrCreateDir(td, '원본사진');
+    const origDir = await getOrCreateDir(td, '원본백업');
     const origName = file.name || ('IMG_' + Date.now() + '.jpg');
     const fh = await origDir.getFileHandle(origName, { create: true });
     const w = await fh.createWritable();
     await w.write(file);
     await w.close();
-    log('원본사진 폴더 즉시 저장됨: ' + origName);
-  } catch (e) {}
+    log('원본백업 폴더에 즉시 저장됨: ' + origName);
+  } catch (e) {
+    log('⚠️ 원본백업 저장 대기 (먼저 저장 버튼을 1회 눌러 폴더 권한을 연결하세요)');
+  }
 };
 
 const add = fl => Array.from(fl).forEach(f => {

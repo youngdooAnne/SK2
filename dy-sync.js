@@ -114,7 +114,7 @@
     const savedToFile = await saveTokenToPhoneFile(token);
 
     if (typeof curEditFloor !== 'undefined' && curEditFloor) {
-      if (!PIT_MAP[curEditFloor]) PIT_MAP[curEditFloor] = {};
+      if (!PIT_MAP.hasOwnProperty(curEditFloor)) PIT_MAP[curEditFloor] = {};
       document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
         const dong = inp.dataset.dong;
         const arr = inp.value.split(',').map(s => s.trim()).filter(Boolean);
@@ -122,6 +122,9 @@
         else delete PIT_MAP[curEditFloor][dong];
       });
       savePitMapStorage();
+      if (typeof flr !== 'undefined' && flr === curEditFloor && $('pit') && $('pit').value.trim()) {
+        autoSelectDongByPit($('pit').value, 'silent');
+      }
     }
 
     const btn = $('ghPushBtn');
@@ -156,7 +159,7 @@
 
       savePitMapStorage();
       const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 자동 백업됨)' : '';
-      alert('✅ GitHub(pit-data.js)에 영구 저장 완료!' + fileMsg);
+      alert('✅ GitHub(pit-data.js)에 괄호 상세위치까지 영구 저장 완료!' + fileMsg);
       log('☁️ GitHub pit-data.js 영구 저장 완료');
     } finally {
       btn.disabled = false;
