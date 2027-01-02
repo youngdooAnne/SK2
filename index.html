@@ -4,60 +4,73 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>현장 사진보드 - 루원시티2차</title>
-<link rel="stylesheet" href="style.css">
-
+<link rel="stylesheet" href="style.css" id="mainCss">
+<script>document.getElementById('mainCss').href = 'style.css?v=' + Date.now();</script>
 </head>
 <body>
 <div class="box">
   <div class="top-hdr">
     <h1>현장 사진 보드판 넣기</h1>
-    <button type="button" class="gear-btn" id="cfgBtn" title="환경설정">⚙️</button>
+    <button type="button" class="gear-btn" id="cfgBtn" title="환경설정">⚙</button>
   </div>
   <div class="hbar"><span class="tag">직전 완료</span><span id="lTxt">아직 저장 내역 없음</span></div>
-  <div class="sec"><span class="lbl">현장명 (보드판 표기용)</span><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
+
+  <div class="sec"><label class="lbl">현장명 (보드판 표기용)</label><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
+
   <div class="sec">
-    <span class="lbl">기준 연월 (고정유지) 및 층별 폴더</span>
+    <label class="lbl">기준 연월 (고정유지) 및 층별 폴더</label>
     <div class="frow">
-      <input type="text" id="ymBase" class="ym-in" placeholder="26년12월">
-      <input type="text" id="subDir" placeholder="층수 선택 시 자동지정 또는 직접입력">
+      <input type="text" id="ymBase" class="ym-in" placeholder="27년01월">
+      <input type="text" id="subDir" placeholder="층수 선택 시 자동입력">
       <button type="button" class="fmk" id="mkDirsBtn">📁 층별폴더 생성</button>
     </div>
     <div class="path-preview" id="pathView">📂 현재 저장 경로:<br>Download/SK2</div>
   </div>
-  <div class="sec"><span class="lbl">위치 (동 / 구역)</span><div class="g3" id="dGrp"></div></div>
-  <div class="sec"><span class="lbl">층수</span><div class="g2" id="fGrp"></div></div>
+
+  <div class="sec"><label class="lbl">위치 (층)</label><div class="g2" id="fGrp"></div></div>
+
+  <div class="sec"><label class="lbl">위치 (동)</label><div class="g3" id="dGrp"></div></div>
+
   <div class="sec">
     <div class="lbl-row">
-      <span class="lbl">피트 번호 (입력 시 동 자동 선택)</span>
+      <label class="lbl">피트 번호 (입력 시 동 자동 선택)</label>
       <button type="button" class="map-btn" id="openMapBtn">배치도</button>
     </div>
     <div class="frow">
-      <b>PIT-</b><input type="text" id="pit" placeholder="번호 입력">
-      <button type="button" class="mmini" id="pitMic">🎤</button>
+      <span style="font-weight:700;color:#1e3a8a;white-space:nowrap">PIT-</span>
+      <input type="text" id="pit" placeholder="번호 입력">
+      <button type="button" class="mmini" id="pitMic" title="피트 번호 음성 입력">🎤</button>
     </div>
   </div>
+
   <div class="sec">
     <div class="lbl-row">
-      <span class="lbl">내용 / 구역 (보드판 내용에 표시)</span>
+      <label class="lbl">내용 / 구역 (보드판 내용에 표시)</label>
       <div class="lbl-btns">
         <button type="button" class="tbtn" id="pump">배수펌프</button>
         <button type="button" class="tbtn" id="emptyRm">공실</button>
       </div>
     </div>
     <div class="frow">
-      <input type="text" id="cnt" placeholder="작업 내용 입력">
-      <button type="button" class="mmini" id="cntMic">🎤</button>
+      <input type="text" id="cnt" placeholder="예: 배관 누수, 균열 보수 등">
+      <button type="button" class="mmini" id="cntMic" title="내용 음성 입력">🎤</button>
     </div>
   </div>
+
   <div class="arow">
-    <label class="fbtn">🖼 앨범<input type="file" id="alb" accept="image/*" multiple></label>
-    <label class="fbtn cam">📷 4:3 촬영<input type="file" id="cam" accept="image/*" capture="environment"></label>
+    <label class="fbtn" for="alb">🖼 앨범</label>
+    <label class="fbtn cam" for="cam">📷 4:3 촬영</label>
   </div>
+  <input type="file" id="alb" accept="image/*" multiple>
+  <input type="file" id="cam" accept="image/*" capture="environment">
+
   <div id="prev"></div>
+
   <div class="brow">
     <button type="button" class="sbtn" id="sBtn">💾 저장</button>
     <button type="button" class="rbtn" id="rBtn">➡ 다음</button>
   </div>
+
   <div id="diag">진단: 스크립트 로딩 대기 중...</div>
   <div class="pit-log" id="pitLog">📋 층수를 선택하면 촬영 완료된 피트 번호가 표시됩니다.</div>
 </div>
@@ -67,32 +80,35 @@
   <button type="button" class="swbtn" id="swapBtn" disabled>⇄ 바꾸기</button>
   <button type="button" class="mcbtn" id="clearSelBtn">해제</button>
 </div>
-<button type="button" class="fab-mic" id="micBtn">🎤음성</button>
+
+<button type="button" class="fab-mic" id="micBtn" title="클릭: 음성입력 / 드래그: 위치이동">🎤음성</button>
 
 <div class="modal-bg" id="cfgModal">
   <div class="modal-card">
     <div class="modal-hdr">
-      <h2>⚙️ 환경설정</h2>
+      <h2>⚙ 환경설정</h2>
       <button type="button" class="xbtn" id="closeCfgBtn">✖ 닫기</button>
     </div>
-    <div style="font-size:.82rem;color:#475569;margin-bottom:10px">기본적으로 GitHub에 등록된 <b>B1F.jpg ~ B4F.jpg</b> 배치도를 사용하며, 필요 시 기기 사진으로 교체할 수 있습니다.</div>
+    <p style="font-size:.82rem;color:#475569;margin:0 0 8px">기본적으로 GitHub에 등록된 <b>B1F.jpg ~ B4F.jpg</b> 배치도를 사용하며, 필요 시 기기 사진으로 교체할 수 있습니다.</p>
     <div id="cfgList"></div>
+
     <div class="cfg-sec-title">🔢 층별 · 동별 피트 번호 매핑 수정</div>
-    <div style="font-size:.78rem;color:#475569;margin-bottom:8px">번호를 쉼표(,)로 구분해 입력하세요. 수정 후 [매핑 저장]을 누르면 즉시 반영됩니다.</div>
+    <p style="font-size:.8rem;color:#475569;margin:0 0 8px">번호를 쉼표(,)로 구분해 입력하세요. 수정 후 [매핑 저장]을 누르면 즉시 반영됩니다.</p>
     <div class="pit-edit-tabs" id="pitEditTabs"></div>
     <div id="pitEditForm"></div>
     <div class="pit-save-bar">
       <button type="button" class="pit-sv-btn" id="savePitMapBtn">💾 피트 번호 매핑 저장</button>
       <button type="button" class="pit-rst-btn" id="resetPitMapBtn">기본값 복원</button>
     </div>
-    <button type="button" class="rst-hist-btn" id="resetPitHistBtn">🗑️ 층별 촬영 완료 피트 번호 기록 초기화</button>
+
+    <button type="button" class="rst-hist-btn" id="resetPitHistBtn">🗑 층별 촬영 완료 피트 번호 기록 초기화</button>
   </div>
 </div>
 
 <div class="modal-bg" id="mapModal">
   <div class="map-top">
     <div class="map-tabs" id="mapTabs"></div>
-    <div style="display:flex;gap:6px">
+    <div style="display:flex;gap:5px;align-items:center">
       <button type="button" class="mtab" id="resetZoomBtn">100%</button>
       <button type="button" class="xbtn" id="closeMapBtn">✖ 닫기</button>
     </div>
@@ -115,7 +131,5 @@
     loadNext(0);
   })();
 </script>
-
 </body>
 </html>
-
