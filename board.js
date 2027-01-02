@@ -41,9 +41,9 @@ const inf = () => {
 const makeFileName = idx => {
   let { p, sub, c } = inf();
   let fShort = flrCode(flr);
-  let pFull = p ? (sub ? (p + sub) : p) : '';
+  let dongFull = dng ? (sub ? (dng + sub) : dng) : (sub || '');
   let cUnder = c.replace(/\s+/g, '_');
-  return new Array(fShort, pFull, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+  return new Array(fShort, p, dongFull, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
 };
 
 const drawImageCover = (ctx, img, dx, dy, dw, dh) => {
