@@ -246,7 +246,7 @@ $('micBtn').onclick = async () => {
     speakNow('입력 완료');
   }
 };
-const saveOriginalToSubDir = async file => {
+const ensureWritePermBeforeCam = async () => {
   if (!('showDirectoryPicker' in window)) return;
   try {
     if (!dirH) {
@@ -254,13 +254,28 @@ const saveOriginalToSubDir = async file => {
       if (saved) dirH = saved;
     }
     if (!dirH) {
-      log('⚠️ 원본백업 보류: 먼저 [💾 저장]을 1회 눌러 SK2 폴더를 연결하세요.');
-      return;
+      await openSK2Dir(false);
+    } else if (dirH.requestPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+      await dirH.requestPermission({ mode: 'readwrite' });
     }
-    if (dirH.queryPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
-      log('⚠️ 원본백업 보류: 폴더 쓰기 권한이 만료됨 ([💾 저장] 버튼을 1회 눌러 권한 재승인 필요)');
-      return;
+  } catch (e) {}
+};
+
+const camLbl = document.querySelector('label[for="cam"]');
+if (camLbl) {
+  camLbl.addEventListener('click', () => { ensureWritePermBeforeCam(); });
+}
+
+const saveOriginalToSubDir = async file => {
+  if (!('showDirectoryPicker' in window) || !file || file._origSaved) return false;
+  try {
+    if (!dirH) {
+      const saved = await loadDirHandle();
+      if (saved) dirH = saved;
     }
+    if (!dirH) return false;
+    if (dirH.queryPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
+
     const pName = decodeName(dirH.name);
     const sub = cleanDir();
     let td;
@@ -290,9 +305,12 @@ const saveOriginalToSubDir = async file => {
     const w = await fh.createWritable();
     await w.write(file);
     await w.close();
+    file._origSaved = true;
     log('✅ 원본백업 저장 완료: ' + origName);
+    return true;
   } catch (e) {
-    log('⚠️ 원본백업 실패: ' + e.message);
+    log('⚠️ 원본백업 보류 (저장 버튼 누를 때 함께 백업됨)');
+    return false;
   }
 };
 
@@ -303,7 +321,7 @@ const add = fl => Array.from(fl).forEach(f => {
   im.onload = () => {
     let baseCanvas = resizeToBoardBase(im);
     URL.revokeObjectURL(objUrl);
-    groups.push({ id: nextGid++, imgs: new Array(baseCanvas), sel: false });
+    groups.push({ id: nextGid++, imgs: new Array(baseCanvas), sel: false, rawFiles: new Array(f) });
     sortGroups();
     unsv(); rnd();
     let total = groups.reduce((acc, g) => acc + g.imgs.length, 0);
@@ -318,11 +336,15 @@ $('cam').onchange = e => { add(e.target.files); e.target.value = ''; };
 $('mergeBtn').onclick = () => {
   let selGroups = groups.filter(g => g.sel);
   let mergedImgs = new Array();
-  selGroups.forEach(g => mergedImgs.push(...g.imgs));
+  let mergedRaw = new Array();
+  selGroups.forEach(g => {
+    mergedImgs.push(...g.imgs);
+    if (Array.isArray(g.rawFiles)) mergedRaw.push(...g.rawFiles);
+  });
   if (mergedImgs.length < 2 || mergedImgs.length > 4) return;
   let cnt = mergedImgs.length;
   groups = groups.filter(g => !g.sel);
-  groups.push({ id: nextGid++, imgs: mergedImgs, sel: false });
+  groups.push({ id: nextGid++, imgs: mergedImgs, sel: false, rawFiles: mergedRaw });
   sortGroups(); unsv(); rnd();
   speakNow(cnt + '장 합치기 완료'); log(cnt + '장 합치기 완료');
 };
@@ -564,6 +586,11 @@ $('sBtn').onclick = async () => {
         let sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
         if (sub) { td = subHandles[sub] || await getOrCreateDir(sk2Dir, sub); subHandles[sub] = td; }
         else td = sk2Dir;
+      }
+      for (let g of groups) {
+        if (Array.isArray(g.rawFiles)) {
+          for (let rf of g.rawFiles) { await saveOriginalToSubDir(rf); }
+        }
       }
       for (let it of bs) {
         let f = await td.getFileHandle(it.n, { create: true });
