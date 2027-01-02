@@ -45,6 +45,11 @@
     const sk2Dir = await getSk2FolderHandle();
     if (!sk2Dir) return false;
     try {
+      try {
+        const oldFh = await sk2Dir.getFileHandle(TOKEN_FILE_NAME, { create: false });
+        const oldTxt = ((await (await oldFh.getFile()).text()) || '').trim();
+        if (oldTxt === token) return false;
+      } catch (_) {}
       const fh = await sk2Dir.getFileHandle(TOKEN_FILE_NAME, { create: true });
       const w = await fh.createWritable();
       await w.write(token);
@@ -103,9 +108,27 @@
         if (typeof curEditFloor !== 'undefined' && curEditFloor && $('cfgModal') && $('cfgModal').style.display === 'flex') {
           renderPitEditForm(curEditFloor);
         }
+        if (typeof flr !== 'undefined' && flr && $('pit') && $('pit').value.trim()) {
+          autoSelectDongByPit($('pit').value, 'silent');
+        }
         log('☁️ GitHub 최신 pit-data.js 불러오기 완료');
       }
     } catch (e) {}
+  };
+
+  const collectCurrentFormToPitMap = () => {
+    const targetFloor = (typeof curEditFloor !== 'undefined' && curEditFloor) ? curEditFloor : '지하 1층';
+    if (!PIT_MAP.hasOwnProperty(targetFloor)) PIT_MAP[targetFloor] = {};
+    const fields = document.querySelectorAll('#pitEditForm .pit-edit-in');
+    fields.forEach(inp => {
+      const dong = inp.dataset.dong;
+      if (!dong) return;
+      const raw = String(inp.value || '').normalize('NFC');
+      const arr = raw.split(',').map(s => s.trim()).filter(Boolean);
+      if (arr.length) PIT_MAP[targetFloor][dong] = arr;
+      else delete PIT_MAP[targetFloor][dong];
+    });
+    savePitMapStorage();
   };
 
   const syncPitDataToGitHub = async () => {
@@ -113,18 +136,10 @@
     if (!token) return alert('GitHub 토큰(github_pat_...)을 먼저 입력하거나 토큰파일을 불러오세요.');
     const savedToFile = await saveTokenToPhoneFile(token);
 
-    if (typeof curEditFloor !== 'undefined' && curEditFloor) {
-      if (!PIT_MAP.hasOwnProperty(curEditFloor)) PIT_MAP[curEditFloor] = {};
-      document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
-        const dong = inp.dataset.dong;
-        const arr = inp.value.split(',').map(s => s.trim()).filter(Boolean);
-        if (arr.length) PIT_MAP[curEditFloor][dong] = arr;
-        else delete PIT_MAP[curEditFloor][dong];
-      });
-      savePitMapStorage();
-      if (typeof flr !== 'undefined' && flr === curEditFloor && $('pit') && $('pit').value.trim()) {
-        autoSelectDongByPit($('pit').value, 'silent');
-      }
+    collectCurrentFormToPitMap();
+
+    if (typeof flr !== 'undefined' && flr && $('pit') && $('pit').value.trim()) {
+      autoSelectDongByPit($('pit').value, 'silent');
     }
 
     const btn = $('ghPushBtn');
@@ -155,12 +170,15 @@
         })
       });
 
-      if (!putRes.ok) throw new Error('GitHub 업로드 실패 (' + putRes.status + ')');
+      if (!putRes.ok) {
+        const errData = await putRes.json().catch(() => ({}));
+        throw new Error('GitHub 업로드 실패 (' + putRes.status + '): ' + (errData.message || '쓰기 권한 확인 필요'));
+      }
 
       savePitMapStorage();
-      const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 자동 백업됨)' : '';
+      const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 새 토큰 저장됨)' : '';
       alert('✅ GitHub(pit-data.js)에 괄호 상세위치까지 영구 저장 완료!' + fileMsg);
-      log('☁️ GitHub pit-data.js 영구 저장 완료');
+      log('☁️ GitHub pit-data.js 영구 저장 완료 (' + new Date().toLocaleTimeString('ko-KR') + ')');
     } finally {
       btn.disabled = false;
       btn.textContent = '☁️ GitHub에 영구 저장';
@@ -191,7 +209,7 @@
       if (txt) {
         $('ghTokenInput').value = txt;
         try { localStorage.setItem(GH_TOKEN_KEY, txt); } catch (err) {}
-        pullPitDataFromGitHub();
+        await pullPitDataFromGitHub();
         alert('✅ 토큰 파일(' + f.name + ')을 정상적으로 불러왔습니다!');
         log('✅ 토큰 파일(' + f.name + ') 불러오기 완료');
       }
@@ -201,7 +219,7 @@
     const savedToken = await loadTokenFromPhoneFile();
     if (savedToken) {
       $('ghTokenInput').value = savedToken;
-      pullPitDataFromGitHub();
+      await pullPitDataFromGitHub();
     }
 
     $('ghPushBtn').onclick = async () => {
