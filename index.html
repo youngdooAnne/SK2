@@ -101,11 +101,21 @@
   <div class="map-hint">두 손가락으로 확대/축소 · 한 손가락으로 이동 · 더블탭 초기화</div>
 </div>
 
-<script src="pit-data.js"></script>
-<script src="map-cfg.js"></script>
-<script src="board.js"></script>
-<script src="main.js"></script>
-<script src="gh-sync.js"></script>
+<script>
+  (function() {
+    const v = Date.now();
+    const files = new Array('pit-data.js', 'map-cfg.js', 'board.js', 'main.js', 'dy-sync.js');
+    const loadNext = i => {
+      if (i >= files.length) return;
+      const s = document.createElement('script');
+      s.src = files.at(i) + '?v=' + v;
+      s.onload = () => loadNext(i + 1);
+      document.body.appendChild(s);
+    };
+    loadNext(0);
+  })();
+</script>
+
 </body>
 </html>
 
