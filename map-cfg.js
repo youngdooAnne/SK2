@@ -80,7 +80,8 @@ const renderCfgList = async () => {
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
   toggleBtn.style.cssText = 'width:100%;padding:9px 11px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;font-weight:700;font-size:.86rem;color:#0f172a;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
-  toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체 (기본 접힘)</span><span>${cfgMapExpanded ? '▲ 접기' : '▼ 펼치기'}</span>`;
+toggleBtn.innerHTML = `<span>📐 층별 배치도 등록/교체</span><span>${cfgMapExpanded ? '▲' : '▼'}</span>`;
+
   toggleBtn.onclick = async () => {
     cfgMapExpanded = !cfgMapExpanded;
     await renderCfgList();
