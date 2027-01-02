@@ -676,5 +676,6 @@ window.onload = async () => {
   if (savedH) dirH = savedH;
   updPath();
   renderPitLog();
-  log(dirH ? ('이전 폴더(' + decodeName(dirH.name) + ') 기억됨 · 준비 완료') : '정상 작동 준비 완료');
+  log('[v0102-1416] ' + (dirH ? ('이전 폴더(' + decodeName(dirH.name) + ') 기억됨 · 준비 완료') : '정상 작동 준비 완료'));
+
 };
