@@ -276,7 +276,16 @@ const saveOriginalToSubDir = async file => {
       }
     }
     const origDir = await getOrCreateDir(td, '원본백업');
-    const origName = file.name || ('IMG_' + Date.now() + '.jpg');
+    const { p, sub: pitSub, c } = inf();
+    const fShort = flrCode(flr);
+    const dongFull = dng ? (pitSub ? (dng + pitSub) : dng) : (pitSub || '');
+    const cUnder = c.replace(/\s+/g, '_');
+    const now = new Date();
+    const hms = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
+    const ext = (file.name && file.name.includes('.')) ? file.name.slice(file.name.lastIndexOf('.')) : '.jpg';
+    const baseName = new Array(fShort, p, dongFull, cUnder, hms).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '');
+    const origName = (baseName || ('원본_' + hms)) + ext;
+
     const fh = await origDir.getFileHandle(origName, { create: true });
     const w = await fh.createWritable();
     await w.write(file);
