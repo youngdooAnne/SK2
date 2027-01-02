@@ -692,7 +692,10 @@ $('swapBtn').onclick = () => {
 
 $('clearSelBtn').onclick = () => { groups.forEach(g => g.sel = false); rnd(); };
 
-$('savePitMapBtn').onclick = () => {
+//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+
+$('savePitMapBtn').onclick = async () => {
   if (!PIT_MAP.hasOwnProperty(curEditFloor)) PIT_MAP[curEditFloor] = {};
   document.querySelectorAll('#pitEditForm .pit-edit-in').forEach(inp => {
     const dong = inp.dataset.dong;
@@ -704,8 +707,12 @@ $('savePitMapBtn').onclick = () => {
   updateDongButtonsState();
   if (flr === curEditFloor && $('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
   else updateDongPitBubble();
-  alert(curEditFloor + ' 피트 번호 매핑이 저장되었습니다.');
-  log(curEditFloor + ' 피트 번호 매핑 저장 완료');
+  let cloudOk = false;
+  if (typeof window.pushMetaToGitHub === 'function') {
+    cloudOk = await window.pushMetaToGitHub(true);
+  }
+  alert(curEditFloor + ' 피트 번호 매핑이 저장되었습니다.' + (cloudOk ? '\n(☁️ 서버 전용 데이터 sk2-data.json에도 자동 보관 완료)' : ''));
+  log(curEditFloor + ' 피트 번호 매핑 저장 완료' + (cloudOk ? ' (서버 자동 동기화됨)' : ''));
 };
 
 $('resetPitMapBtn').onclick = () => {

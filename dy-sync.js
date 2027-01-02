@@ -2,8 +2,14 @@
   const GH_TOKEN_KEY = 'sk2_gh_token_v1';
   const GH_REPO_DEFAULT = 'youngdooAnne/SK2';
   const TOKEN_FILE_NAME = 'sk2_token.txt';
+  const DATA_FILE_NAME = 'sk2-data.json';
 
-  const getApiUrl = () => {
+  const getDataApiUrl = () => {
+    const host = new Array('https://api', 'github', 'com').join('.');
+    return host + '/repos/' + GH_REPO_DEFAULT + '/contents/' + DATA_FILE_NAME;
+  };
+
+  const getLegacyApiUrl = () => {
     const host = new Array('https://api', 'github', 'com').join('.');
     return host + '/repos/' + GH_REPO_DEFAULT + '/contents/pit-data.js';
   };
@@ -76,19 +82,22 @@
     try { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) { return ''; }
   };
 
-  const buildPayloadContent = () => {
-    const payload = JSON.parse(JSON.stringify(PIT_MAP || {}));
-    payload._FOLDER_META = {
-      activeYm: typeof getYmPrefix === 'function' ? getYmPrefix() : '',
-      createdYmList: Array.isArray(createdYmList) ? createdYmList : []
+  const buildJsonContent = () => {
+    const cleanMap = JSON.parse(JSON.stringify(PIT_MAP || {}));
+    delete cleanMap._FOLDER_META;
+    const payload = {
+      updatedAt: new Date().toISOString(),
+      folderMeta: {
+        activeYm: typeof getYmPrefix === 'function' ? getYmPrefix() : '',
+        createdYmList: Array.isArray(createdYmList) ? createdYmList : []
+      },
+      pitMap: cleanMap
     };
-    return 'window.DEFAULT_PIT_MAP = ' + JSON.stringify(payload, null, 2) + ';\n';
+    return JSON.stringify(payload, null, 2) + '\n';
   };
-
-  const applyMetaFromParsed = parsed => {
-    if (!parsed || typeof parsed !== 'object') return;
-    const meta = parsed._FOLDER_META;
-    delete parsed._FOLDER_META;
+  const applyLoadedPayload = dataObj => {
+    if (!dataObj || typeof dataObj !== 'object') return;
+    const meta = dataObj.folderMeta || dataObj._FOLDER_META;
     if (meta && typeof meta === 'object') {
       if (Array.isArray(meta.createdYmList)) {
         const merged = new Set([...(Array.isArray(createdYmList) ? createdYmList : []), ...meta.createdYmList]);
@@ -97,10 +106,31 @@
       const targetYm = meta.activeYm || (typeof getYmPrefix === 'function' ? getYmPrefix() : '');
       if (typeof populateYmSelects === 'function') populateYmSelects(targetYm);
       if (typeof updPath === 'function') updPath();
-      if (typeof sv === 'function') sv();
+    }
+    const rawMap = dataObj.pitMap || dataObj;
+    if (rawMap && typeof rawMap === 'object') {
+      const cleanMap = JSON.parse(JSON.stringify(rawMap));
+      delete cleanMap._FOLDER_META;
+      delete cleanMap.folderMeta;
+      delete cleanMap.updatedAt;
+      if (Object.keys(cleanMap).length > 0) {
+        PIT_MAP = cleanMap;
+        savePitMapStorage();
+      }
+    }
+    if (typeof sv === 'function') sv();
+    if (typeof updateDongButtonsState === 'function') updateDongButtonsState();
+    if (typeof curEditFloor !== 'undefined' && curEditFloor && $('cfgModal') && $('cfgModal').style.display === 'flex') {
+      renderPitEditForm(curEditFloor);
+    }
+    if (typeof flr !== 'undefined' && flr && $('pit') && $('pit').value.trim()) {
+      autoSelectDongByPit($('pit').value, 'silent');
+    } else if (typeof updateDongPitBubble === 'function') {
+      updateDongPitBubble();
     }
   };
-  const parsePitData = code => {
+
+  const parseLegacyPitData = code => {
     const s = code.indexOf('{');
     const e = code.lastIndexOf('}');
     if (s === -1 || e <= s) return null;
@@ -116,30 +146,28 @@
     const token = await loadTokenFromPhoneFile();
     if (!token) return;
     if ($('ghTokenInput') && !$('ghTokenInput').value) $('ghTokenInput').value = token;
+    const headers = {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/vnd.github+json'
+    };
     try {
-      const res = await fetch(getApiUrl() + '?t=' + Date.now(), {
-        cache: 'no-store',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          Accept: 'application/vnd.github+json'
+      const res = await fetch(getDataApiUrl() + '?t=' + Date.now(), { cache: 'no-store', headers });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = JSON.parse(fromBase64Utf8(data.content));
+        applyLoadedPayload(parsed);
+        log('☁️ 전용 데이터(' + DATA_FILE_NAME + ') 자동 동기화 완료');
+        return;
+      }
+      if (res.status === 404) {
+        const legRes = await fetch(getLegacyApiUrl() + '?t=' + Date.now(), { cache: 'no-store', headers });
+        if (legRes.ok) {
+          const legData = await legRes.json();
+          const parsedLeg = parseLegacyPitData(fromBase64Utf8(legData.content));
+          if (parsedLeg) applyLoadedPayload(parsedLeg);
         }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const parsed = parsePitData(fromBase64Utf8(data.content));
-      if (parsed && typeof parsed === 'object') {
-        applyMetaFromParsed(parsed);
-        PIT_MAP = parsed;
-        savePitMapStorage();
-        if (typeof curEditFloor !== 'undefined' && curEditFloor && $('cfgModal') && $('cfgModal').style.display === 'flex') {
-          renderPitEditForm(curEditFloor);
-        }
-        if (typeof flr !== 'undefined' && flr && $('pit') && $('pit').value.trim()) {
-          autoSelectDongByPit($('pit').value, 'silent');
-        } else if (typeof updateDongPitBubble === 'function') {
-          updateDongPitBubble();
-        }
-        log('☁️ GitHub 최신 pit-data.js 및 폴더 이력 자동 동기화 완료');
+        await window.pushMetaToGitHub(true);
+        log('☁️ 전용 데이터(' + DATA_FILE_NAME + ') 최초 생성 및 이관 완료');
       }
     } catch (e) {}
   };
@@ -158,31 +186,48 @@
     });
     savePitMapStorage();
   };
-
-  window.pushMetaToGitHub = async () => {
-    const token = await loadTokenFromPhoneFile();
-    if (!token) return;
+  window.pushMetaToGitHub = async (silent = true) => {
+    const token = ($('ghTokenInput') && $('ghTokenInput').value.trim()) || await loadTokenFromPhoneFile();
+    if (!token) return false;
+    const apiUrl = getDataApiUrl();
+    const headers = {
+      Authorization: 'Bearer ' + token,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
     try {
-      const apiUrl = getApiUrl();
-      const headers = {
-        Authorization: 'Bearer ' + token,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      };
+      let sha = null;
       const getRes = await fetch(apiUrl + '?t=' + Date.now(), { cache: 'no-store', headers });
-      if (!getRes.ok) return;
-      const currentFile = await getRes.json();
-      await fetch(apiUrl, {
+      if (getRes.ok) {
+        const currentFile = await getRes.json();
+        sha = currentFile.sha;
+      } else if (getRes.status !== 404) {
+        if (!silent) throw new Error('데이터 파일 조회 실패 (' + getRes.status + ')');
+        return false;
+      }
+      const bodyObj = {
+        message: '현장 데이터 자동 저장 (' + new Date().toLocaleString('ko-KR') + ')',
+        content: toBase64Utf8(buildJsonContent())
+      };
+      if (sha) bodyObj.sha = sha;
+      const putRes = await fetch(apiUrl, {
         method: 'PUT',
         cache: 'no-store',
         headers,
-        body: JSON.stringify({
-          message: '저장폴더 기준 연월 자동 갱신 (' + (typeof getYmPrefix === 'function' ? getYmPrefix() : '') + ')',
-          content: toBase64Utf8(buildPayloadContent()),
-          sha: currentFile.sha
-        })
+        body: JSON.stringify(bodyObj)
       });
-    } catch (e) {}
+      if (!putRes.ok) {
+        if (!silent) {
+          const errData = await putRes.json().catch(() => ({}));
+          throw new Error('GitHub 업로드 실패 (' + putRes.status + '): ' + (errData.message || '쓰기 권한 확인 필요'));
+        }
+        return false;
+      }
+      return true;
+    } catch (e) {
+      if (!silent) throw e;
+      return false;
+    }
   };
 
   const syncPitDataToGitHub = async () => {
@@ -198,40 +243,14 @@
 
     const btn = $('ghPushBtn');
     btn.disabled = true;
-    btn.textContent = '⏳ GitHub 저장 중...';
+    btn.textContent = '⏳ 전용 데이터 저장 중...';
 
     try {
-      const apiUrl = getApiUrl();
-      const headers = {
-        Authorization: 'Bearer ' + token,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      };
-
-      const getRes = await fetch(apiUrl + '?t=' + Date.now(), { cache: 'no-store', headers });
-      if (!getRes.ok) throw new Error('파일 조회 실패 (' + getRes.status + ') - 토큰 권한을 확인하세요.');
-      const currentFile = await getRes.json();
-
-      const putRes = await fetch(apiUrl, {
-        method: 'PUT',
-        cache: 'no-store',
-        headers,
-        body: JSON.stringify({
-          message: '현장 모바일 수정 (' + new Date().toLocaleString('ko-KR') + ')',
-          content: toBase64Utf8(buildPayloadContent()),
-          sha: currentFile.sha
-        })
-      });
-
-      if (!putRes.ok) {
-        const errData = await putRes.json().catch(() => ({}));
-        throw new Error('GitHub 업로드 실패 (' + putRes.status + '): ' + (errData.message || '쓰기 권한 확인 필요'));
-      }
-
+      await window.pushMetaToGitHub(false);
       savePitMapStorage();
       const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 새 토큰 저장됨)' : '';
-      alert('✅ GitHub(pit-data.js)에 괄호 상세위치 및 폴더 이력까지 영구 저장 완료!' + fileMsg);
-      log('☁️ GitHub pit-data.js 영구 저장 완료 (' + new Date().toLocaleTimeString('ko-KR') + ')');
+      alert('✅ 전용 데이터(' + DATA_FILE_NAME + ')에 괄호 상세위치 및 폴더 이력이 영구 저장되었습니다!\n(앞으로 스크립트 파일을 새로 올려도 데이터가 유지됩니다)' + fileMsg);
+      log('☁️ ' + DATA_FILE_NAME + ' 영구 저장 완료 (' + new Date().toLocaleTimeString('ko-KR') + ')');
     } finally {
       btn.disabled = false;
       btn.textContent = '☁️ GitHub에 영구 저장';
@@ -246,7 +265,7 @@
     wrap.style.cssText = 'margin-top:10px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;';
     wrap.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">' +
-        '<span style="font-size:.8rem;font-weight:700;color:#0f172a;">☁️ GitHub 영구 동기화</span>' +
+        '<span style="font-size:.8rem;font-weight:700;color:#0f172a;">☁️ 전용 데이터(' + DATA_FILE_NAME + ') 동기화</span>' +
         '<label style="padding:4px 8px;background:#e2e8f0;color:#0f172a;border-radius:6px;font-size:.75rem;font-weight:700;cursor:pointer;">📂 토큰파일 불러오기<input type="file" id="ghTokenFileIn" accept=".txt" style="display:none;"></label>' +
       '</div>' +
       '<div style="display:flex;gap:5px;align-items:center;">' +
@@ -291,5 +310,3 @@
     initGhBox();
   }
 })();
-
-
