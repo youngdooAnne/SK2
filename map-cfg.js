@@ -15,7 +15,7 @@ const renderDiagBox = () => {
   el.style.textAlign = 'left';
   el.style.padding = '7px 10px';
   el.innerHTML = diagLines.map((line, i) => {
-    const isSavedLine = line.includes('[직전 완료]');
+    const isSavedLine = line.includes('직전 완료');
     const style = i === 0
       ? 'color:#0f172a;font-weight:700;'
       : (isSavedLine ? 'color:#1d4ed8;font-weight:700;border-top:1px dashed #cbd5e1;' : 'color:#64748b;font-weight:400;border-top:1px dashed #cbd5e1;');
@@ -29,7 +29,7 @@ const log = (m, persistVer = false) => {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
-  const entry = `[${hh}:${mm}:${ss}] ${m}`;
+  const entry = `${hh}:${mm}:${ss} | ${m}`;
   diagLines.unshift(entry);
   if (diagLines.length > 50) diagLines.length = 50;
   if (persistVer) {
@@ -48,8 +48,7 @@ const FLOOR_LIST = ['지하 1층','지하 2층','지하 3층','지하 4층'];
 let dng = '', flr = '', pmp = false, emp = false, groups = [], svd = false, dirH = null, subHandles = {};
 let lst = { txt: '아직 저장 내역 없음', pit: '', flr: '' }, pitHist = {};
 let activeRec = null, nextGid = 1, pitSpeakTimer = null;
-let createdYmList = [];
-
+let createdYmList = [], curSelYear = '', curSelMonth = '', openYmType = '';
 const cloneDefaultPitMap = () => JSON.parse(JSON.stringify(window.DEFAULT_PIT_MAP || {}));
 let PIT_MAP = cloneDefaultPitMap();
 
@@ -88,62 +87,8 @@ const delFloorMap = fc => idb('readwrite', (st, res, rej) => { const r = st.dele
 
 const flrCode = f => ({ '지하 1층': 'B1F', '지하 2층': 'B2F', '지하 3층': 'B3F', '지하 4층': 'B4F' }[f] || '');
 
-const populateYmSelects = (preferYm = '') => {
-  const ySel = $('selYear');
-  const mSel = $('selMonth');
-  if (!ySel || !mSel) return;
-
-  const now = new Date();
-  const curY = Number(String(now.getFullYear()).slice(-2));
-  const curM = String(now.getMonth() + 1).padStart(2, '0');
-
-  let targetY = String(curY).padStart(2, '0') + '년';
-  let targetM = curM + '월';
-  const match = String(preferYm || '').match(/^(\d{2}년)(\d{2}월)$/);
-  if (match) {
-    targetY = match.at(1);
-    targetM = match.at(2);
-  } else if (ySel.value && mSel.value) {
-    targetY = ySel.value;
-    targetM = mSel.value;
-  }
-
-  const yearSet = new Set();
-  for (let y = curY - 1; y <= curY + 2; y++) yearSet.add(String(y).padStart(2, '0') + '년');
-  yearSet.add(targetY);
-  createdYmList.forEach(ym => {
-    const m = String(ym || '').match(/^(\d{2}년)/);
-    if (m) yearSet.add(m.at(1));
-  });
-
-  const sortedYears = Array.from(yearSet).sort();
-  ySel.innerHTML = '';
-  sortedYears.forEach(yv => {
-    const opt = document.createElement('option');
-    opt.value = yv;
-    const hasCreated = createdYmList.some(x => x.startsWith(yv));
-    opt.textContent = hasCreated ? `${yv} (생성됨)` : yv;
-    if (yv === targetY) opt.selected = true;
-    ySel.appendChild(opt);
-  });
-
-  mSel.innerHTML = '';
-  for (let i = 1; i <= 12; i++) {
-    const mv = String(i).padStart(2, '0') + '월';
-    const fullYm = ySel.value + mv;
-    const isCreated = createdYmList.includes(fullYm);
-    const opt = document.createElement('option');
-    opt.value = mv;
-    opt.textContent = isCreated ? `${mv} ✔생성폴더` : mv;
-    if (mv === targetM) opt.selected = true;
-    mSel.appendChild(opt);
-  }
-};
-
 const getYmPrefix = () => {
-  const yv = $('selYear') ? $('selYear').value : '';
-  const mv = $('selMonth') ? $('selMonth').value : '';
-  if (yv && mv) return (yv + mv).replace(/[\\/:*?"<>|]/g, '');
+  if (curSelYear && curSelMonth) return (curSelYear + curSelMonth).replace(/[\\/:*?"<>|]/g, '');
   const d = new Date();
   return String(d.getFullYear()).slice(-2) + '년' + String(d.getMonth() + 1).padStart(2, '0') + '월';
 };
@@ -155,9 +100,132 @@ const cleanDir = () => {
 };
 
 const updPath = () => {
+  const ym = getYmPrefix();
   const sub = cleanDir();
-  $('pathView').textContent = sub ? `Download/SK2/${sub}` : `Download/SK2/${getYmPrefix()}_(층 선택)`;
+  const exists = createdYmList.includes(ym);
+  $('pathView').textContent = sub
+    ? `Download/SK2/${sub}${exists ? '' : ' (미생성)'}`
+    : `Download/SK2/${ym}_(층 선택)`;
+  const mkBtn = $('mkDirsBtn');
+  if (mkBtn) mkBtn.style.display = exists ? 'none' : 'inline-block';
 };
+
+const updateYmButtonsLabel = () => {
+  const yBtn = $('ymYearBtn');
+  const mBtn = $('ymMonthBtn');
+  const ym = getYmPrefix();
+  const exists = createdYmList.includes(ym);
+  if (yBtn) {
+    yBtn.innerHTML = `<span>${curSelYear}</span><span class="dd-arr">${openYmType === 'year' ? '▲' : '▼'}</span>`;
+    yBtn.classList.toggle('open', openYmType === 'year');
+  }
+  if (mBtn) {
+    const tag = exists ? ' ✔기존' : ' (신규)';
+    mBtn.innerHTML = `<span>${curSelMonth}${tag}</span><span class="dd-arr">${openYmType === 'month' ? '▲' : '▼'}</span>`;
+    mBtn.classList.toggle('open', openYmType === 'month');
+  }
+};
+
+const closeYmPop = () => {
+  openYmType = '';
+  const pop = $('ymPopCard');
+  if (pop) pop.style.display = 'none';
+  updateYmButtonsLabel();
+};
+
+const renderYmPop = type => {
+  const pop = $('ymPopCard');
+  if (!pop) return;
+  if (openYmType === type) {
+    closeYmPop();
+    return;
+  }
+  openYmType = type;
+  updateYmButtonsLabel();
+
+  const now = new Date();
+  const curY = Number(String(now.getFullYear()).slice(-2));
+  pop.innerHTML = '';
+
+  const hdr = document.createElement('div');
+  hdr.className = 'ym-pop-hdr';
+  hdr.innerHTML = `<span>${type === 'year' ? '📅 저장 연도 선택' : `📅 ${curSelYear} 저장 월 선택 (파란색=기존폴더)`}</span>`;
+  const clsB = document.createElement('button');
+  clsB.type = 'button';
+  clsB.className = 'ym-pop-close';
+  clsB.textContent = '닫기 ✕';
+  clsB.onclick = closeYmPop;
+  hdr.appendChild(clsB);
+  pop.appendChild(hdr);
+
+  const grid = document.createElement('div');
+  grid.className = type === 'year' ? 'ym-grid-y' : 'ym-grid-m';
+
+  if (type === 'year') {
+    const yearSet = new Set();
+    for (let y = curY - 1; y <= curY + 2; y++) yearSet.add(String(y).padStart(2, '0') + '년');
+    if (curSelYear) yearSet.add(curSelYear);
+    createdYmList.forEach(ym => {
+      const m = String(ym || '').match(/^(\d{2}년)/);
+      if (m) yearSet.add(m.at(1));
+    });
+    Array.from(yearSet).sort().forEach(yv => {
+      const hasAny = createdYmList.some(x => x.startsWith(yv));
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ym-chip' + (hasAny ? ' has' : '') + (yv === curSelYear ? ' act' : '');
+      chip.innerHTML = `${yv}<span class="ym-dot">${hasAny ? '● 폴더있음' : '신규'}</span>`;
+      chip.onclick = () => {
+        curSelYear = yv;
+        updPath();
+        if (typeof sv === 'function') sv();
+        if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
+        renderYmPop('month');
+      };
+      grid.appendChild(chip);
+    });
+  } else {
+    for (let i = 1; i <= 12; i++) {
+      const mv = String(i).padStart(2, '0') + '월';
+      const fullYm = curSelYear + mv;
+      const isCreated = createdYmList.includes(fullYm);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ym-chip' + (isCreated ? ' has' : '') + (mv === curSelMonth ? ' act' : '');
+      chip.innerHTML = `${mv}<span class="ym-dot">${isCreated ? '✔ 기존폴더' : '미생성'}</span>`;
+      chip.onclick = () => {
+        curSelMonth = mv;
+        closeYmPop();
+        updPath();
+        if (typeof sv === 'function') sv();
+        if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
+      };
+      grid.appendChild(chip);
+    }
+  }
+
+  pop.appendChild(grid);
+  pop.style.display = 'block';
+};
+
+const populateYmSelects = (preferYm = '') => {
+  const now = new Date();
+  const defY = String(now.getFullYear()).slice(-2) + '년';
+  const defM = String(now.getMonth() + 1).padStart(2, '0') + '월';
+  const match = String(preferYm || '').match(/^(\d{2}년)(\d{2}월)$/);
+  if (match) {
+    curSelYear = match.at(1);
+    curSelMonth = match.at(2);
+  } else {
+    if (!curSelYear) curSelYear = defY;
+    if (!curSelMonth) curSelMonth = defM;
+  }
+  updateYmButtonsLabel();
+  updPath();
+};
+
+if ($('ymYearBtn')) $('ymYearBtn').onclick = () => renderYmPop('year');
+if ($('ymMonthBtn')) $('ymMonthBtn').onclick = () => renderYmPop('month');
 const renderPitLog = () => {
   const box = $('pitLog');
   if (!flr) {
@@ -378,4 +446,6 @@ $('closeMapBtn').onclick = () => {
   if (curMapUrl) { URL.revokeObjectURL(curMapUrl); curMapUrl = null; }
   mImg = null;
 };
+
+
 

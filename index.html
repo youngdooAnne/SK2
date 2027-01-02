@@ -20,14 +20,15 @@
 
   <div class="sec"><label class="lbl">🏢 현장명</label><input type="text" id="site" value="루원시티2차 SK readers' VIEW"></div>
 
-  <div class="sec">
+  <div class="sec" style="position:relative">
     <label class="lbl">📂 저장폴더</label>
     <div class="path-preview" id="pathView">Download/SK2</div>
     <div class="frow" style="margin-top:6px">
-      <select id="selYear" class="ym-sel" title="연도 선택"></select>
-      <select id="selMonth" class="ym-sel" title="월 선택"></select>
-      <button type="button" class="fmk" id="mkDirsBtn">📁 폴더생성</button>
+      <button type="button" class="ym-dd-btn" id="ymYearBtn"><span>27년</span><span class="dd-arr">▼</span></button>
+      <button type="button" class="ym-dd-btn" id="ymMonthBtn"><span>01월</span><span class="dd-arr">▼</span></button>
+      <button type="button" class="fmk" id="mkDirsBtn" style="display:none">📁 폴더생성</button>
     </div>
+    <div class="ym-pop" id="ymPopCard" style="display:none"></div>
   </div>
 
   <div class="sec"><label class="lbl">📍 위치 (층)</label><div class="g2" id="fGrp"></div></div>
