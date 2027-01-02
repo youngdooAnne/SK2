@@ -81,6 +81,19 @@ const extractPitSubLoc = s => {
   return sp > -1 ? str.slice(sp + 1).trim() : '';
 };
 
+const selectPitFromBubble = (dongName, itemText) => {
+  const num = normalizePitToken(itemText);
+  if (!num) return;
+  dng = dongName;
+  pitSubLoc = extractPitSubLoc(itemText);
+  $('pit').value = num;
+  selBtn('dGrp', dng);
+  updateDongPitBubble();
+  unsv(); rnd(); sv();
+  speakNow(num + '번');
+  log('✅ 피트 선택: ' + dongName + ' ' + itemText);
+};
+
 const updateDongPitBubble = () => {
   const dGrpEl = $('dGrp');
   if (!dGrpEl) return;
@@ -99,25 +112,35 @@ const updateDongPitBubble = () => {
   const rawList = (floorData && Array.isArray(floorData[dng])) ? floorData[dng] : [];
   const items = rawList.flatMap(v => String(v || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean));
   if (!items.length) {
-    bubble.style.display = 'none';
+    bubble.innerHTML =
+      `<div style="position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#f8fbff;border-left:1px solid #3b82f6;border-top:1px solid #3b82f6;transform:rotate(45deg);"></div>` +
+      `<div style="font-weight:700;color:#1d4ed8;">📍 ${flr} · ${dng}에는 등록된 피트 번호가 없습니다.</div>`;
+    bubble.style.display = 'block';
     return;
   }
-  const curPitNum = normalizePitToken($('pit').value);
-  const rowsHtml = items.map(item => {
-    const isCur = curPitNum && normalizePitToken(item) === curPitNum;
-    if (isCur) {
-      return `<div style="padding:3px 8px;margin:2px 0;background:#2563eb;color:#fff;font-weight:700;border-radius:6px;display:inline-block;">▶ ${item}</div>`;
-    }
-    return `<div style="padding:2px 4px;color:#1e40af;border-bottom:1px dashed rgba(59,130,246,.22);">• ${item}</div>`;
-  }).join('');
 
+  const curPitNum = normalizePitToken($('pit').value);
   bubble.innerHTML =
     `<div style="position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#f8fbff;border-left:1px solid #3b82f6;border-top:1px solid #3b82f6;transform:rotate(45deg);"></div>` +
     `<div style="font-weight:700;font-size:.86rem;color:#1d4ed8;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(59,130,246,.25);display:flex;justify-content:space-between;align-items:center;">` +
-      `<span>📍 ${flr} · ${dng} 피트 목록</span>` +
+      `<span>📍 ${flr} · ${dng} 피트 (터치하여 선택)</span>` +
       `<span style="font-size:.76rem;background:#dbeafe;color:#1e40af;padding:1px 7px;border-radius:99px;">총 ${items.length}개</span>` +
     `</div>` +
-    `<div style="display:flex;flex-direction:column;">${rowsHtml}</div>`;
+    `<div id="bubblePitList" style="display:flex;flex-direction:column;gap:3px;"></div>`;
+
+  const listBox = $('bubblePitList');
+  items.forEach(item => {
+    const isCur = curPitNum && normalizePitToken(item) === curPitNum;
+    const rowBtn = document.createElement('button');
+    rowBtn.type = 'button';
+    rowBtn.style.cssText = isCur
+      ? 'text-align:left;padding:6px 10px;background:#2563eb;color:#fff;font-weight:700;border:none;border-radius:7px;font-size:.86rem;cursor:pointer;'
+      : 'text-align:left;padding:5px 8px;background:rgba(255,255,255,.75);color:#1e40af;font-weight:600;border:1px solid rgba(59,130,246,.22);border-radius:7px;font-size:.85rem;cursor:pointer;';
+    rowBtn.textContent = (isCur ? '▶ ' : '• ') + item;
+    rowBtn.onclick = () => selectPitFromBubble(dng, item);
+    listBox.appendChild(rowBtn);
+  });
+
   bubble.style.display = 'block';
 };
 
@@ -127,8 +150,6 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
   const clean = (rawPit || '').trim();
   const num = normalizePitToken(clean);
   if (!num) {
-    dng = '';
-    selBtn('dGrp', '');
     updateDongPitBubble();
     unsv(); rnd(); sv();
     return;
@@ -166,8 +187,6 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
     }
   }
 
-  dng = '';
-  selBtn('dGrp', '');
   updateDongPitBubble();
   unsv(); rnd(); sv();
   const warnMsg = clean + '번 피트는 등록되지 않은 번호입니다. 환경설정에서 피트 번호를 확인하세요.';
@@ -179,34 +198,48 @@ const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site'
 const unsv = () => { stopActiveRec(); svd = false; $('sBtn').classList.remove('done'); $('sBtn').textContent = '💾 저장'; };
 const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? ('직전 완료: ' + lst.pit + ' (새 번호)') : '번호 입력'; };
 
-const mk = (a, el, cb, lockManual = false) => a.forEach(v => {
+const mk = (a, el, cb) => a.forEach(v => {
   let b = document.createElement('button');
   b.type = 'button';
   b.className = 'obtn';
   b.textContent = v;
-  if (lockManual) {
-    b.style.cursor = 'not-allowed';
-    b.style.opacity = '0.84';
-    b.onclick = () => {
-      const msg = '동은 수동 선택할 수 없습니다. 피트 번호를 입력하면 자동 지정됩니다.';
-      log('🔒 ' + msg);
-      speakNow('피트 번호를 입력하면 동이 자동 선택됩니다.');
-    };
-  } else {
-    b.onclick = () => { el.querySelectorAll('.obtn').forEach(x => x.classList.remove('act')); b.classList.add('act'); cb(v); unsv(); rnd(); sv(); speakNow(v); log(v); };
-  }
+  b.onclick = () => { el.querySelectorAll('.obtn').forEach(x => x.classList.remove('act')); b.classList.add('act'); cb(v); unsv(); rnd(); sv(); };
   el.appendChild(b);
 });
 
-mk(DONG_LIST, $('dGrp'), v => dng = v, true);
+mk(DONG_LIST, $('dGrp'), v => {
+  dng = v;
+  if (!flr) {
+    log('⚠️ 층수를 먼저 선택하면 ' + v + ' 피트 목록이 표시됩니다.');
+    speakNow('층수를 먼저 선택해 주세요.');
+    return;
+  }
+  const curPitNum = normalizePitToken($('pit').value);
+  const floorData = PIT_MAP.hasOwnProperty(flr) ? PIT_MAP[flr] : null;
+  const rawList = (floorData && Array.isArray(floorData[v])) ? floorData[v] : [];
+  const items = rawList.flatMap(x => String(x || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean));
+  const matched = curPitNum ? items.find(x => normalizePitToken(x) === curPitNum) : undefined;
+  if (!matched) {
+    $('pit').value = '';
+    pitSubLoc = '';
+  } else {
+    pitSubLoc = extractPitSubLoc(matched);
+  }
+  updateDongPitBubble();
+  speakNow(v + ' 피트 목록입니다. 번호를 선택하세요.');
+  log('📍 ' + flr + ' · ' + v + ' 피트 목록 열림');
+});
+
 mk(FLOOR_LIST, $('fGrp'), v => {
   flr = v;
   let fc = flrCode(v);
   if (fc) { $('subDir').value = getYmPrefix() + '_' + fc; updPath(); }
   renderPitLog();
+  speakNow(v);
+  log(v);
   if ($('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
   else updateDongPitBubble();
-}, false);
+});
 
 $('ymBase').oninput = () => { let fc = flrCode(flr); if (fc) $('subDir').value = getYmPrefix() + '_' + fc; updPath(); sv(); };
 $('subDir').oninput = () => { updPath(); sv(); };
@@ -281,12 +314,11 @@ const askConfirmVoiceDetail = initialText => new Promise(resolve => {
   bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.82);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px;';
   bg.innerHTML =
     '<div style="background:#fff;width:100%;max-width:420px;border-radius:14px;padding:16px;box-shadow:0 10px 28px rgba(0,0,0,.35);">' +
-      '<div style="font-weight:700;font-size:1rem;color:#0f172a;margin-bottom:8px;">🎤 상세 위치 인식 확인</div>' +
-      '<div style="font-size:.82rem;color:#475569;margin-bottom:8px;">틀린 글자가 있으면 직접 고치거나 <b>다시 말하기</b>를 누르세요.</div>' +
+      '<div style="font-weight:700;font-size:1rem;color:#0f172a;margin-bottom:8px;">🎤 상세 위치 확인</div>' +
       '<input type="text" id="vcEditIn" style="width:100%;padding:10px;font-size:1rem;font-weight:700;border:2px solid #2563eb;border-radius:8px;margin-bottom:12px;">' +
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
-        '<button type="button" id="vcOkBtn" style="padding:11px 4px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;">✔ 입력(예)</button>' +
-        '<button type="button" id="vcRetryBtn" style="padding:11px 4px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;">🔄 다시 말하기</button>' +
+        '<button type="button" id="vcOkBtn" style="padding:11px 4px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;">✔ 맞음</button>' +
+        '<button type="button" id="vcRetryBtn" style="padding:11px 4px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;">🔄 틀림</button>' +
         '<button type="button" id="vcCancelBtn" style="padding:11px 4px;background:#e2e8f0;color:#1e293b;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;">✖ 취소</button>' +
       '</div>' +
     '</div>';
@@ -310,16 +342,16 @@ const askConfirmVoiceDetail = initialText => new Promise(resolve => {
   $('vcCancelBtn').onclick = () => done({ action: 'cancel' });
 
   (async () => {
-    await speakAsync(initialText + ', 맞습니까? 맞으면 예, 다시 하려면 다시, 취소는 아니오라고 말씀하세요.');
+    await speakAsync(initialText + ', 맞습니까?');
     if (finished) return;
-    log('🔴 대답하세요 ("예" / "다시" / "아니오")');
-    const ans = await listenOnce(4.5);
+    log('🔴 대답하세요 ("맞음" / "틀림" / "취소")');
+    const ans = await listenOnce(4);
     if (finished || !ans) return;
-    if (ans.includes('다시') || ans.includes('재입력') || ans.includes('틀려')) {
+    if (ans.includes('틀') || ans.includes('다시') || ans.includes('아니')) {
       done({ action: 'retry' });
-    } else if (ans.includes('아니') || ans.includes('취소')) {
+    } else if (ans.includes('취소')) {
       done({ action: 'cancel' });
-    } else if (ans.includes('예') || ans.includes('네') || ans.includes('맞') || ans.includes('입력') || ans.includes('응') || ans.includes('어')) {
+    } else if (ans.includes('맞') || ans.includes('예') || ans.includes('네') || ans.includes('응') || ans.includes('어')) {
       done({ action: 'ok', text: editIn.value.trim() });
     }
   })();
@@ -829,7 +861,7 @@ window.onload = async () => {
   updPath();
   renderPitLog();
   updateDongPitBubble();
-  const curVerTag = 'v0102-1559 (수정파일: style.css, main.js - 파란 실선 피트 말풍선/동 잠금/하단 촬영버튼/상세위치 확인창)';
+  const curVerTag = 'v0102-1617 (수정파일: main.js - 짧은 음성확인/동 터치 말풍선/피트 터치 자동입력)';
   const lastVer = localStorage.getItem('sk2_last_ver_tag');
   if (lastVer !== curVerTag) {
     localStorage.setItem('sk2_last_ver_tag', curVerTag);
