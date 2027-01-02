@@ -157,7 +157,8 @@ const koNumToDigit = s => {
 
 const fixCoreTerms = s => {
   return String(s || '')
-    .replace(/(?:잃고\s*어|일고\s*어|읽어|읽고|잃고 와|잃고와|일코와|리코어|일코어|일코아|일코어|일코와|일코어|뉴코어|뉴코와|엘고어|일코어|엘코어|엘코와|엘크와|엠코|엠고|엘코|엘크어|일코아|일고어|한코어|1코아|밀크와|1고어|1고아|1쿼어|일콰|일화|잃고|일고)/gi, '1코어')
+    .replace(/뉴\s*코어|유\s*코어|류\s*코어/gi, '1코어')
+    .replace(/(?:잃고\s*어|일고\s*어|읽어|읽고|잃고 와|잃고와|일코와|리코어|일코어|일코아|일코와|뉴코와|엘고어|일코어엘코어|엘코와|엘크와|엘크어|일고어|한코어|1코아|밀크와|1고어|1고아|1쿼어|일콰|일화|잃고|일고)/gi, '1코어')
     .replace(/(?:일|한|1)\s*(?:코어|코아|고어|고아|쿼어)/gi, '1코어')
     .replace(/(?:이|두|2)\s*(?:코어|코아|고어|고아|쿼어)/gi, '2코어')
     .replace(/(?:삼|세|3)\s*(?:코어|코아|고어|고아|쿼어)/gi, '3코어')
@@ -247,16 +248,31 @@ $('micBtn').onclick = async () => {
 const saveOriginalToSubDir = async file => {
   if (!('showDirectoryPicker' in window)) return;
   try {
-    const picked = await openSK2Dir(false);
-    if (!picked) return;
-    const pName = decodeName(picked.name);
+    if (!dirH) {
+      const saved = await loadDirHandle();
+      if (saved) dirH = saved;
+    }
+    if (!dirH) {
+      log('⚠️ 원본백업 보류: 먼저 [💾 저장]을 1회 눌러 SK2 폴더를 연결하세요.');
+      return;
+    }
+    if (dirH.queryPermission && (await dirH.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+      log('⚠️ 원본백업 보류: 폴더 쓰기 권한이 만료됨 ([💾 저장] 버튼을 1회 눌러 권한 재승인 필요)');
+      return;
+    }
+    const pName = decodeName(dirH.name);
     const sub = cleanDir();
     let td;
-    if (isFloorSubDir(pName)) td = picked;
-    else {
-      const sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
-      if (sub) { td = subHandles.hasOwnProperty(sub) ? subHandles[sub] : await getOrCreateDir(sk2Dir, sub); subHandles[sub] = td; }
-      else td = sk2Dir;
+    if (isFloorSubDir(pName)) {
+      td = dirH;
+    } else {
+      const sk2Dir = pName.toLowerCase() === 'sk2' ? dirH : await getOrCreateDir(dirH, 'SK2');
+      if (sub) {
+        td = await getOrCreateDir(sk2Dir, sub);
+        subHandles[sub] = td;
+      } else {
+        td = sk2Dir;
+      }
     }
     const origDir = await getOrCreateDir(td, '원본백업');
     const origName = file.name || ('IMG_' + Date.now() + '.jpg');
@@ -264,9 +280,9 @@ const saveOriginalToSubDir = async file => {
     const w = await fh.createWritable();
     await w.write(file);
     await w.close();
-    log('원본백업 폴더에 즉시 저장됨: ' + origName);
+    log('✅ 원본백업 저장 완료: ' + origName);
   } catch (e) {
-    log('⚠️ 원본백업 저장 대기 (먼저 저장 버튼을 1회 눌러 폴더 권한을 연결하세요)');
+    log('⚠️ 원본백업 실패: ' + e.message);
   }
 };
 

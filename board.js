@@ -39,70 +39,134 @@ const inf = () => {
 };
 
 const makeFileName = idx => {
-  let { p, c } = inf();
+  let { p, sub, c } = inf();
   let fShort = flrCode(flr);
+  let pFull = p ? (sub ? (p + sub) : p) : '';
   let cUnder = c.replace(/\s+/g, '_');
-  return new Array(fShort, p, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+  return new Array(fShort, pFull, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
 };
 
-const drwSingle = (baseCanvas, fileName) => {
+const drawImageCover = (ctx, img, dx, dy, dw, dh) => {
+  const ir = img.width / img.height;
+  const tr = dw / dh;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (ir > tr) {
+    sw = img.height * tr;
+    sx = (img.width - sw) / 2;
+  } else {
+    sh = img.width / tr;
+    sy = (img.height - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+};
+
+const drawBoardOverlay = (x, fileName, boxX, boxBottomY, scale = 1) => {
+  let { s, p, sub, l, c: ct, d } = inf();
+  let hasSub = Boolean(sub);
+
+  let sFont = (s.length > 20 ? 13.5 : 16) * scale;
+  const locPrefix = '위치: ';
+  const locVal = new Array(l, p).filter(Boolean).join(' / ') || '-';
+  const cntText = '내용: ' + (ct || '-');
+  const dateText = '일자: ' + d;
+  const fileText = '파일: ' + fileName;
+
+  x.font = 'bold ' + sFont + 'px sans-serif';
+  const wSite = x.measureText(s).width;
+  x.font = 'bold ' + (17 * scale) + 'px sans-serif';
+  const prefixW = x.measureText(locPrefix).width;
+  const wLoc = prefixW + x.measureText(locVal).width;
+  x.font = 'bold ' + (16 * scale) + 'px sans-serif';
+  const wSub = hasSub ? (prefixW + x.measureText(sub).width) : 0;
+  x.font = (16 * scale) + 'px sans-serif';
+  const wCnt = x.measureText(cntText).width;
+  x.font = (15 * scale) + 'px sans-serif';
+  const wDate = x.measureText(dateText).width;
+  x.font = (12 * scale) + 'px sans-serif';
+  const wFile = x.measureText(fileText).width;
+
+  const pad = Math.round(12 * scale);
+  const maxLineW = Math.max(wSite, wLoc, wSub, wCnt, wDate, wFile);
+  let bw = Math.min(Math.round(680 * scale), Math.max(Math.round(250 * scale), Math.ceil(maxLineW) + pad * 2 + 2));
+  let bh = Math.round((hasSub ? 156 : 134) * scale);
+  let bx = boxX;
+  let by = boxBottomY - bh;
+
+  x.fillStyle = 'rgba(255,255,255,0.6)';
+  x.fillRect(bx, by, bw, bh);
+  x.strokeStyle = '#1e3a8a';
+  x.lineWidth = Math.max(2, Math.round(3 * scale));
+  x.strokeRect(bx, by, bw, bh);
+
+  x.fillStyle = '#111';
+  x.font = 'bold ' + sFont + 'px sans-serif';
+  x.fillText(s, bx + pad, by + Math.round(21 * scale), bw - pad * 2);
+
+  x.fillStyle = '#1d4ed8';
+  x.font = 'bold ' + (17 * scale) + 'px sans-serif';
+  const valStartX = bx + pad + prefixW;
+  const maxValW = bw - pad * 2 - prefixW;
+  x.fillText(locPrefix, bx + pad, by + Math.round(45 * scale));
+  x.fillText(locVal, valStartX, by + Math.round(45 * scale), maxValW);
+
+  let nextY = by + Math.round(69 * scale);
+  if (hasSub) {
+    x.font = 'bold ' + (16 * scale) + 'px sans-serif';
+    x.fillText(sub, valStartX, by + Math.round(67 * scale), maxValW);
+    nextY = by + Math.round(91 * scale);
+  }
+
+  x.fillStyle = '#111';
+  x.font = (16 * scale) + 'px sans-serif';
+  x.fillText(cntText, bx + pad, nextY, bw - pad * 2);
+  x.fillStyle = '#333';
+  x.font = (15 * scale) + 'px sans-serif';
+  x.fillText(dateText, bx + pad, nextY + Math.round(23 * scale), bw - pad * 2);
+  x.fillStyle = '#1e293b';
+  x.font = (12 * scale) + 'px sans-serif';
+  x.fillText(fileText, bx + pad, nextY + Math.round(45 * scale), bw - pad * 2);
+};
+
+const drwSingle = (baseCanvas, fileName, withBoard = true) => {
   let c = document.createElement('canvas'), W = 1200, H = 900;
   c.width = W; c.height = H;
   let x = c.getContext('2d');
   x.drawImage(baseCanvas, 0, 0, W, H);
-  let { s, p, sub, l, c: ct, d } = inf();
-  let hasSub = Boolean(sub);
-  let bw = 390, bh = hasSub ? 156 : 134, bx = 18, by = H - bh - 18;
-  x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(bx, by, bw, bh);
-  x.strokeStyle = '#1e3a8a'; x.lineWidth = 3; x.strokeRect(bx, by, bw, bh);
-  x.fillStyle = '#111';
-  let sFont = s.length > 20 ? 13.5 : 16;
-  x.font = 'bold ' + sFont + 'px sans-serif';
-  x.fillText(s, bx + 12, by + 21, bw - 24);
-
-  x.fillStyle = '#1d4ed8'; x.font = 'bold 17px sans-serif';
-  const locPrefix = '위치: ';
-  const prefixW = x.measureText(locPrefix).width;
-  const valStartX = bx + 12 + prefixW;
-  const maxValW = bw - 24 - prefixW;
-  x.fillText(locPrefix, bx + 12, by + 45);
-  x.fillText(new Array(l, p).filter(Boolean).join(' / ') || '-', valStartX, by + 45, maxValW);
-
-  let nextY = by + 69;
-  if (hasSub) {
-    x.font = 'bold 16px sans-serif';
-    x.fillText(sub, valStartX, by + 67, maxValW);
-    nextY = by + 91;
-  }
-
-  x.fillStyle = '#111'; x.font = '16px sans-serif';
-  x.fillText('내용: ' + (ct || '-'), bx + 12, nextY, bw - 24);
-  x.fillStyle = '#333'; x.font = '15px sans-serif';
-  x.fillText('일자: ' + d, bx + 12, nextY + 23, bw - 24);
-  x.fillStyle = '#1e293b'; x.font = '12px sans-serif';
-  x.fillText('파일: ' + fileName, bx + 12, nextY + 45, bw - 24);
+  if (withBoard) drawBoardOverlay(x, fileName, 18, H - 18, 1);
   return c;
 };
 const drwGroup = (g, fileName) => {
   let list = g.imgs;
-  if (list.length === 1) return drwSingle(list.at(0), fileName);
+  if (list.length === 1) return drwSingle(list.at(0), fileName, true);
+
+  let c = document.createElement('canvas');
+  c.width = 2420;
+  c.height = 1820;
+  let x = c.getContext('2d');
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, 2420, 1820);
+
   if (list.length === 2) {
-    let s1 = drwSingle(list.at(0), fileName), s2 = drwSingle(list.at(1), fileName);
-    let c = document.createElement('canvas'); c.width = 2420; c.height = 900;
-    let x = c.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, 2420, 900);
-    x.drawImage(s1, 0, 0); x.drawImage(s2, 1220, 0);
+    drawImageCover(x, list.at(0), 0, 0, 1200, 1820);
+    drawImageCover(x, list.at(1), 1220, 0, 1200, 1820);
+    drawBoardOverlay(x, fileName, 24, 1820 - 24, 1.35);
     return c;
   }
-  let c = document.createElement('canvas'); c.width = 2420; c.height = 1820;
-  let x = c.getContext('2d');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 2420, 1820);
+
+  if (list.length === 3) {
+    drawImageCover(x, list.at(0), 0, 0, 1200, 1820);
+    drawImageCover(x, list.at(1), 1220, 0, 1200, 900);
+    drawImageCover(x, list.at(2), 1220, 920, 1200, 900);
+    drawBoardOverlay(x, fileName, 24, 1820 - 24, 1.35);
+    return c;
+  }
+
   const pos = new Array(new Array(0, 0), new Array(1220, 0), new Array(0, 920), new Array(1220, 920));
   list.slice(0, 4).forEach((im, idx) => {
-    let sub = drwSingle(im, fileName);
     let xy = pos.at(idx);
-    x.drawImage(sub, xy.at(0), xy.at(1));
+    x.drawImage(im, xy.at(0), xy.at(1), 1200, 900);
   });
+  drawBoardOverlay(x, fileName, 24, 900 - 24, 1.25);
   return c;
 };
 
