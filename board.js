@@ -16,11 +16,6 @@ const defaultYm = () => {
   return String(d.getFullYear()).slice(-2) + '년' + String(d.getMonth() + 1).padStart(2, '0') + '월';
 };
 
-const getYmPrefix = () => {
-  let v = ($('ymBase').value || '').trim().replace(/[\\/:*?"<>|]/g, '');
-  return v || defaultYm();
-};
-
 const sortGroups = () => {
   groups.sort((a, b) => (a.imgs.length - b.imgs.length) || (a.id - b.id));
 };
@@ -41,7 +36,11 @@ const inf = () => {
   let p = pr ? ('PIT-' + pr) : '';
   let sub = (typeof pitSubLoc !== 'undefined' && pitSubLoc) ? ('(' + pitSubLoc + ')') : '';
   let l = new Array(dng, flr).filter(Boolean).join(' ');
-  let c = new Array($('cnt').value.trim(), pmp ? '배수펌프' : '', emp ? '공실' : '').filter(Boolean).join(' ');
+  let rawCnt = $('cnt').value.trim();
+  let tokens = rawCnt ? rawCnt.split(/\s+/) : [];
+  if (pmp && !tokens.includes('배수펌프')) tokens.push('배수펌프');
+  if (emp && !tokens.includes('공실')) tokens.push('공실');
+  let c = tokens.filter(Boolean).join(' ');
   let d = localDateStr();
   return { s, p, pr, sub, l, c, d };
 };

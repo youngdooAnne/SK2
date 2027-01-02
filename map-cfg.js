@@ -10,13 +10,17 @@ let diagLines = (() => {
 const renderDiagBox = () => {
   const el = $('diag');
   if (!el) return;
-  el.style.maxHeight = '86px';
+  el.style.maxHeight = '96px';
   el.style.overflowY = 'auto';
   el.style.textAlign = 'left';
   el.style.padding = '7px 10px';
-  el.innerHTML = diagLines.map((line, i) =>
-    `<div style="padding:2px 0;${i === 0 ? 'color:#0f172a;font-weight:700;' : 'color:#64748b;font-weight:400;border-top:1px dashed #cbd5e1;'}">${line}</div>`
-  ).join('');
+  el.innerHTML = diagLines.map((line, i) => {
+    const isSavedLine = line.includes('[직전 완료]');
+    const style = i === 0
+      ? 'color:#0f172a;font-weight:700;'
+      : (isSavedLine ? 'color:#1d4ed8;font-weight:700;border-top:1px dashed #cbd5e1;' : 'color:#64748b;font-weight:400;border-top:1px dashed #cbd5e1;');
+    return `<div style="padding:2px 0;${style}">${line}</div>`;
+  }).join('');
   el.scrollTop = 0;
 };
 
@@ -27,11 +31,11 @@ const log = (m, persistVer = false) => {
   const ss = String(now.getSeconds()).padStart(2, '0');
   const entry = `[${hh}:${mm}:${ss}] ${m}`;
   diagLines.unshift(entry);
-  if (diagLines.length > 40) diagLines.length = 40;
+  if (diagLines.length > 50) diagLines.length = 50;
   if (persistVer) {
     try {
       const prev = JSON.parse(localStorage.getItem(VER_LOG_KEY) || '[]');
-      const next = [entry, ...(Array.isArray(prev) ? prev : [])].slice(0, 25);
+      const next = [entry, ...(Array.isArray(prev) ? prev : [])].slice(0, 35);
       localStorage.setItem(VER_LOG_KEY, JSON.stringify(next));
     } catch (e) {}
   }
@@ -44,6 +48,7 @@ const FLOOR_LIST = ['지하 1층','지하 2층','지하 3층','지하 4층'];
 let dng = '', flr = '', pmp = false, emp = false, groups = [], svd = false, dirH = null, subHandles = {};
 let lst = { txt: '아직 저장 내역 없음', pit: '', flr: '' }, pitHist = {};
 let activeRec = null, nextGid = 1, pitSpeakTimer = null;
+let createdYmList = [];
 
 const cloneDefaultPitMap = () => JSON.parse(JSON.stringify(window.DEFAULT_PIT_MAP || {}));
 let PIT_MAP = cloneDefaultPitMap();
@@ -82,12 +87,77 @@ const loadFloorMap = fc => idb('readonly', (st, res, rej) => { const r = st.get(
 const delFloorMap = fc => idb('readwrite', (st, res, rej) => { const r = st.delete('map_' + fc); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }).catch(() => {});
 
 const flrCode = f => ({ '지하 1층': 'B1F', '지하 2층': 'B2F', '지하 3층': 'B3F', '지하 4층': 'B4F' }[f] || '');
-const cleanDir = () => ($('subDir').value || '').trim().replace(/[\\/:*?"<>|]/g, '');
-const updPath = () => {
-  let sub = cleanDir();
-  $('pathView').innerHTML = sub ? `📂 현재 저장 경로:<br>Download/SK2/${sub}` : '📂 현재 저장 경로:<br>Download/SK2';
+
+const populateYmSelects = (preferYm = '') => {
+  const ySel = $('selYear');
+  const mSel = $('selMonth');
+  if (!ySel || !mSel) return;
+
+  const now = new Date();
+  const curY = Number(String(now.getFullYear()).slice(-2));
+  const curM = String(now.getMonth() + 1).padStart(2, '0');
+
+  let targetY = String(curY).padStart(2, '0') + '년';
+  let targetM = curM + '월';
+  const match = String(preferYm || '').match(/^(\d{2}년)(\d{2}월)$/);
+  if (match) {
+    targetY = match.at(1);
+    targetM = match.at(2);
+  } else if (ySel.value && mSel.value) {
+    targetY = ySel.value;
+    targetM = mSel.value;
+  }
+
+  const yearSet = new Set();
+  for (let y = curY - 1; y <= curY + 2; y++) yearSet.add(String(y).padStart(2, '0') + '년');
+  yearSet.add(targetY);
+  createdYmList.forEach(ym => {
+    const m = String(ym || '').match(/^(\d{2}년)/);
+    if (m) yearSet.add(m.at(1));
+  });
+
+  const sortedYears = Array.from(yearSet).sort();
+  ySel.innerHTML = '';
+  sortedYears.forEach(yv => {
+    const opt = document.createElement('option');
+    opt.value = yv;
+    const hasCreated = createdYmList.some(x => x.startsWith(yv));
+    opt.textContent = hasCreated ? `${yv} (생성됨)` : yv;
+    if (yv === targetY) opt.selected = true;
+    ySel.appendChild(opt);
+  });
+
+  mSel.innerHTML = '';
+  for (let i = 1; i <= 12; i++) {
+    const mv = String(i).padStart(2, '0') + '월';
+    const fullYm = ySel.value + mv;
+    const isCreated = createdYmList.includes(fullYm);
+    const opt = document.createElement('option');
+    opt.value = mv;
+    opt.textContent = isCreated ? `${mv} ✔생성폴더` : mv;
+    if (mv === targetM) opt.selected = true;
+    mSel.appendChild(opt);
+  }
 };
 
+const getYmPrefix = () => {
+  const yv = $('selYear') ? $('selYear').value : '';
+  const mv = $('selMonth') ? $('selMonth').value : '';
+  if (yv && mv) return (yv + mv).replace(/[\\/:*?"<>|]/g, '');
+  const d = new Date();
+  return String(d.getFullYear()).slice(-2) + '년' + String(d.getMonth() + 1).padStart(2, '0') + '월';
+};
+
+const cleanDir = () => {
+  const ym = getYmPrefix();
+  const fc = flrCode(flr);
+  return fc ? `${ym}_${fc}` : '';
+};
+
+const updPath = () => {
+  const sub = cleanDir();
+  $('pathView').textContent = sub ? `Download/SK2/${sub}` : `Download/SK2/${getYmPrefix()}_(층 선택)`;
+};
 const renderPitLog = () => {
   const box = $('pitLog');
   if (!flr) {
@@ -166,6 +236,7 @@ const renderCfgList = async () => {
     box.appendChild(row);
   }
 };
+
 const renderPitEditForm = floorName => {
   curEditFloor = floorName;
   document.querySelectorAll('#pitEditTabs .petab').forEach(b => b.classList.toggle('act', b.dataset.flr === floorName));
@@ -307,3 +378,4 @@ $('closeMapBtn').onclick = () => {
   if (curMapUrl) { URL.revokeObjectURL(curMapUrl); curMapUrl = null; }
   mImg = null;
 };
+

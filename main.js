@@ -133,23 +133,35 @@ const updateDongPitBubble = () => {
   }
 
   const curPitNum = normalizePitToken($('pit').value);
+  const doneSet = new Set((Array.isArray(pitHist[flr]) ? pitHist[flr] : []).map(x => normalizePitToken(x)));
+  const doneCnt = items.filter(it => doneSet.has(normalizePitToken(it))).length;
+  const allDone = doneCnt === items.length;
+
   bubble.innerHTML =
     `<div style="position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#f8fbff;border-left:1px solid #3b82f6;border-top:1px solid #3b82f6;transform:rotate(45deg);"></div>` +
     `<div style="font-weight:700;font-size:.86rem;color:#1d4ed8;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(59,130,246,.25);display:flex;justify-content:space-between;align-items:center;gap:6px;">` +
-      `<span>📍 ${flr} · ${dng} 피트</span>` +
-      `<span style="font-size:.76rem;background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:99px;white-space:nowrap;flex-shrink:0;">총 ${items.length}개</span>` +
+      `<span>📍 ${flr} · ${dng} 피트 ${allDone ? '(전체 완료)' : ''}</span>` +
+      `<span style="font-size:.76rem;background:${allDone ? '#dcfce7' : '#dbeafe'};color:${allDone ? '#166534' : '#1e40af'};padding:2px 8px;border-radius:99px;white-space:nowrap;flex-shrink:0;">완료 ${doneCnt}/${items.length}</span>` +
     `</div>` +
     `<div id="bubblePitList" style="display:flex;flex-direction:column;gap:3px;"></div>`;
 
   const listBox = $('bubblePitList');
   items.forEach(item => {
-    const isCur = curPitNum && normalizePitToken(item) === curPitNum;
+    const tok = normalizePitToken(item);
+    const isCur = curPitNum && tok === curPitNum;
+    const isDone = doneSet.has(tok);
     const rowBtn = document.createElement('button');
     rowBtn.type = 'button';
-    rowBtn.style.cssText = isCur
-      ? 'text-align:left;padding:6px 10px;background:#2563eb;color:#fff;font-weight:700;border:none;border-radius:7px;font-size:.86rem;cursor:pointer;'
-      : 'text-align:left;padding:5px 8px;background:rgba(255,255,255,.75);color:#1e40af;font-weight:600;border:1px solid rgba(59,130,246,.22);border-radius:7px;font-size:.85rem;cursor:pointer;';
-    rowBtn.textContent = (isCur ? '▶ ' : '• ') + item;
+    if (isCur) {
+      rowBtn.style.cssText = 'text-align:left;padding:6px 10px;background:#2563eb;color:#fff;font-weight:700;border:none;border-radius:7px;font-size:.86rem;cursor:pointer;';
+      rowBtn.textContent = '▶ ' + item + (isDone ? ' (완료)' : '');
+    } else if (isDone) {
+      rowBtn.style.cssText = 'text-align:left;padding:5px 8px;background:#ecfdf5;color:#059669;font-weight:600;border:1px solid #a7f3d0;border-radius:7px;font-size:.85rem;cursor:pointer;';
+      rowBtn.textContent = '✔ ' + item + ' (완료)';
+    } else {
+      rowBtn.style.cssText = 'text-align:left;padding:5px 8px;background:rgba(255,255,255,.85);color:#1e40af;font-weight:700;border:1px solid rgba(59,130,246,.28);border-radius:7px;font-size:.85rem;cursor:pointer;';
+      rowBtn.textContent = '• ' + item;
+    }
     rowBtn.onclick = () => selectPitFromBubble(dng, item);
     listBox.appendChild(rowBtn);
   });
@@ -207,9 +219,33 @@ const autoSelectDongByPit = (rawPit, mode = 'type') => {
   if (mode === 'voice') speakNow(warnMsg);
   else if (mode === 'type') pitSpeakTimer = setTimeout(() => speakNow(warnMsg), 650);
 };
-const sv = () => { try { localStorage.setItem(K, JSON.stringify({ site: $('site').value, ymBase: $('ymBase').value, subDir: $('subDir').value, dng, flr, pmp, emp, pit: $('pit').value, pitSubLoc, cnt: $('cnt').value, lst, pitHist })); } catch (e) {} };
+const sv = () => {
+  try {
+    localStorage.setItem(K, JSON.stringify({
+      site: $('site').value,
+      ymBase: getYmPrefix(),
+      createdYmList,
+      dng, flr, pmp, emp,
+      pit: $('pit').value,
+      pitSubLoc,
+      cnt: $('cnt').value,
+      lst, pitHist
+    }));
+  } catch (e) {}
+};
 const unsv = () => { stopActiveRec(); svd = false; $('sBtn').classList.remove('done'); $('sBtn').textContent = '💾 저장'; };
-const uh = () => { $('lTxt').textContent = lst.txt; $('pit').placeholder = lst.pit ? ('직전 완료: ' + lst.pit + ' (새 번호)') : '번호 입력'; };
+const uh = () => {
+  if ($('lTxt')) $('lTxt').textContent = lst.txt;
+  $('pit').placeholder = lst.pit ? ('직전 완료: ' + lst.pit + ' (새 번호)') : '번호 입력';
+};
+
+const syncCntKeyword = (word, active) => {
+  const cur = ($('cnt').value || '').trim();
+  let tokens = cur ? cur.split(/\s+/).filter(Boolean) : [];
+  tokens = tokens.filter(t => t !== word);
+  if (active) tokens.unshift(word);
+  $('cnt').value = tokens.join(' ');
+};
 
 const mk = (a, el, cb) => a.forEach(v => {
   let b = document.createElement('button');
@@ -245,8 +281,7 @@ mk(DONG_LIST, $('dGrp'), v => {
 
 mk(FLOOR_LIST, $('fGrp'), v => {
   flr = v;
-  let fc = flrCode(v);
-  if (fc) { $('subDir').value = getYmPrefix() + '_' + fc; updPath(); }
+  updPath();
   renderPitLog();
   speakNow(v);
   log(v);
@@ -254,12 +289,47 @@ mk(FLOOR_LIST, $('fGrp'), v => {
   else updateDongPitBubble();
 });
 
-$('ymBase').oninput = () => { let fc = flrCode(flr); if (fc) $('subDir').value = getYmPrefix() + '_' + fc; updPath(); sv(); };
-$('subDir').oninput = () => { updPath(); sv(); };
-$('pump').onclick = () => { pmp = !pmp; $('pump').classList.toggle('act', pmp); unsv(); rnd(); sv(); speakNow('배수펌프'); log('배수펌프: ' + (pmp ? '켜짐' : '꺼짐')); };
-$('emptyRm').onclick = () => { emp = !emp; $('emptyRm').classList.toggle('act', emp); unsv(); rnd(); sv(); speakNow('공실'); log('공실: ' + (emp ? '켜짐' : '꺼짐')); };
+if ($('selYear')) {
+  $('selYear').onchange = () => {
+    const curM = $('selMonth') ? $('selMonth').value : '';
+    populateYmSelects($('selYear').value + curM);
+    updPath(); sv();
+    if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
+  };
+}
+if ($('selMonth')) {
+  $('selMonth').onchange = () => {
+    updPath(); sv();
+    if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
+  };
+}
 
-new Array('site', 'cnt').forEach(i => $(i).oninput = () => { unsv(); rnd(); sv(); });
+$('pump').onclick = () => {
+  pmp = !pmp;
+  $('pump').classList.toggle('act', pmp);
+  syncCntKeyword('배수펌프', pmp);
+  unsv(); rnd(); sv();
+  speakNow('배수펌프');
+  log('배수펌프: ' + (pmp ? '켜짐 (내용란에 입력됨)' : '꺼짐'));
+};
+$('emptyRm').onclick = () => {
+  emp = !emp;
+  $('emptyRm').classList.toggle('act', emp);
+  syncCntKeyword('공실', emp);
+  unsv(); rnd(); sv();
+  speakNow('공실');
+  log('공실: ' + (emp ? '켜짐 (내용란에 입력됨)' : '꺼짐'));
+};
+
+$('site').oninput = () => { unsv(); rnd(); sv(); };
+$('cnt').oninput = () => {
+  const tokens = ($('cnt').value || '').trim().split(/\s+/);
+  pmp = tokens.includes('배수펌프');
+  emp = tokens.includes('공실');
+  $('pump').classList.toggle('act', pmp);
+  $('emptyRm').classList.toggle('act', emp);
+  unsv(); rnd(); sv();
+};
 $('pit').oninput = () => { unsv(); rnd(); sv(); autoSelectDongByPit($('pit').value, 'type'); };
 
 const koNumToDigit = s => {
@@ -299,7 +369,9 @@ $('cntMic').onclick = async () => {
   $('cntMic').classList.remove('on'); $('cntMic').textContent = '🎤';
   if (!t) { log('내용 음성 없음'); return; }
   let clean = fixCoreTerms(t.replace(/^내용\s*/, '').trim());
-  $('cnt').value = clean; unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log('내용 입력: ' + clean);
+  const cur = ($('cnt').value || '').trim();
+  $('cnt').value = cur ? (cur + ' ' + clean) : clean;
+  unsv(); rnd(); sv(); speakNow('내용 입력 완료'); log('내용 입력: ' + $('cnt').value);
 };
 
 let wasDragged = false;
@@ -595,6 +667,7 @@ $('savePitMapBtn').onclick = () => {
   });
   savePitMapStorage();
   if (flr === curEditFloor && $('pit').value.trim()) autoSelectDongByPit($('pit').value, 'silent');
+  else updateDongPitBubble();
   alert(curEditFloor + ' 피트 번호 매핑이 저장되었습니다.');
   log(curEditFloor + ' 피트 번호 매핑 저장 완료');
 };
@@ -604,6 +677,7 @@ $('resetPitMapBtn').onclick = () => {
   localStorage.removeItem(PIT_MAP_KEY);
   PIT_MAP = cloneDefaultPitMap();
   renderPitEditForm(curEditFloor);
+  updateDongPitBubble();
   log('피트 번호 매핑이 기본값으로 복원되었습니다.');
 };
 
@@ -611,7 +685,7 @@ $('cfgBtn').onclick = async () => { await renderCfgList(); renderPitEditForm(flr
 $('closeCfgBtn').onclick = () => { $('cfgModal').style.display = 'none'; };
 $('resetPitHistBtn').onclick = () => {
   if (!confirm('모든 층의 촬영 완료 피트 번호 누적 기록을 초기화할까요?')) return;
-  pitHist = {}; renderPitLog(); sv();
+  pitHist = {}; renderPitLog(); updateDongPitBubble(); sv();
   log('층별 촬영 완료 피트 기록이 초기화되었습니다');
 };
 const decodeName = raw => { try { return decodeURIComponent(raw || '').trim(); } catch (e) { return (raw || '').trim(); } };
@@ -672,20 +746,25 @@ $('mkDirsBtn').onclick = async () => {
     let doneList = new Array();
     for (let f of new Array('B1F', 'B2F', 'B3F', 'B4F')) {
       let folderName = ym + '_' + f;
-      log('순차 생성 및 권한 요청 중: Download/SK2/' + folderName);
+      log('순차 생성 중: Download/SK2/' + folderName + ' (+ 원본백업)');
       let sh = await getOrCreateDir(sk2Dir, folderName);
       subHandles[folderName] = sh;
+      await getOrCreateDir(sh, '원본백업');
       let dummyFileName = folderName + '_폴더생성확인.txt';
-      let dummyText = 'Download/SK2/' + folderName + ' 폴더 생성 및 권한 승인 완료';
+      let dummyText = 'Download/SK2/' + folderName + ' 및 원본백업 폴더 생성 완료';
       let fh = await sh.getFileHandle(dummyFileName, { create: true });
       let w = await fh.createWritable();
       await w.write(dummyText); await w.close();
       await triggerDummyDownload(dummyFileName, dummyText);
-      doneList.push('Download/SK2/' + folderName);
+      doneList.push('Download/SK2/' + folderName + ' (+ 원본백업)');
     }
+    if (!createdYmList.includes(ym)) createdYmList.push(ym);
+    populateYmSelects(ym);
+    updPath();
     sv();
-    alert('Download/SK2 아래에 다음 4개 폴더 순차 생성이 완료되었습니다:\n\n' + doneList.join('\n'));
-    log('Download/SK2 하위 4개 폴더 순차 생성 완료');
+    if (typeof window.pushMetaToGitHub === 'function') window.pushMetaToGitHub();
+    alert('Download/SK2 아래에 다음 4개 층 폴더 및 원본백업 폴더 생성이 완료되었습니다:\n\n' + doneList.join('\n'));
+    log('✅ ' + ym + ' 4개 층 + 원본백업 폴더 생성 완료');
   } catch (e) {
     dirH = null; subHandles = {};
     if (e.name !== 'AbortError') alert('폴더 생성 오류: ' + e.message);
@@ -698,35 +777,54 @@ const recordPitDone = (floorName, pitNum) => {
   pitHist[floorName] = pitHist[floorName].filter(x => x !== pitNum);
   pitHist[floorName].push(pitNum);
   renderPitLog();
+  updateDongPitBubble();
 };
 
 const doNext = (silent = false) => {
   stopActiveRec();
   let prevPit = $('pit').value.trim();
   let prevLoc = new Array(dng, flr, prevPit ? ('피트 ' + prevPit + '번') : '').filter(Boolean).join(' ');
-  groups = new Array(); $('pit').value = ''; pitSubLoc = ''; $('cnt').value = '';
-  dng = ''; selBtn('dGrp', ''); updateDongPitBubble();
-  pmp = false; $('pump').classList.remove('act'); emp = false; $('emptyRm').classList.remove('act');
+  groups = new Array();
+  $('pit').value = '';
+  pitSubLoc = '';
+  $('cnt').value = '';
+  pmp = false; $('pump').classList.remove('act');
+  emp = false; $('emptyRm').classList.remove('act');
+
+  // 현재 동(dng)은 그대로 유지하여 미촬영 피트를 계속 이어서 찍을 수 있게 함
+  if (dng) selBtn('dGrp', dng);
+  updateDongPitBubble();
+
   unsv(); uh(); rnd(); sv();
   if (!silent) {
-    let msg = prevLoc ? (prevLoc + ' 이었습니다. 다음 촬영할 위치를 꼭 확인하세요.') : '선택된 위치가 없었습니다. 다음 촬영할 위치를 꼭 확인하세요.';
+    let allDoneDong = false;
+    if (flr && dng && PIT_MAP[flr] && Array.isArray(PIT_MAP[flr][dng])) {
+      const items = PIT_MAP[flr][dng].flatMap(v => String(v || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean));
+      const doneSet = new Set((Array.isArray(pitHist[flr]) ? pitHist[flr] : []).map(x => normalizePitToken(x)));
+      if (items.length > 0 && items.every(it => doneSet.has(normalizePitToken(it)))) allDoneDong = true;
+    }
+    let msg = prevLoc
+      ? (prevLoc + ' 완료.' + (allDoneDong ? (' ' + dng + ' 피트 촬영이 모두 완료되었습니다.') : (' ' + dng + ' 남은 피트 번호를 선택하세요.')))
+      : '다음 촬영할 위치를 확인하세요.';
     speakNow(msg); log(msg);
   }
 };
-const fin = async (n, folderLabel) => {
+const fin = async (savedNames, folderLabel) => {
+  let n = Array.isArray(savedNames) ? savedNames.length : Number(savedNames || 0);
+  let namesStr = Array.isArray(savedNames) ? savedNames.join(', ') : '';
   let d = new Date(), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), { p, pr, l, c } = inf();
   svd = true;
   if (flr && pr) recordPitDone(flr, pr);
   $('sBtn').disabled = false; $('sBtn').classList.add('done'); $('sBtn').textContent = '✅ 저장 완료 (' + t + ' / ' + n + '파일)';
-  lst = { txt: folderLabel + ' ' + (new Array(l, p, c).filter(Boolean).join(' ') || '위치미지정') + ' (' + n + '파일 · ' + t + ')', pit: pr || p, flr: flr };
+  lst = { txt: folderLabel + ' · ' + (namesStr || new Array(l, p, c).filter(Boolean).join(' ')) + ' (' + t + ')', pit: pr || p, flr: flr };
   uh(); rnd(); sv();
-  log(folderLabel + ' 저장 완료! 멘트 후 "다음"이라고 말씀하세요');
+  log('✔ [직전 완료] ' + folderLabel + '/' + (namesStr || (new Array(l, p, c).filter(Boolean).join('_') + '.jpg')) + ' (' + t + ')', true);
   await speakAsync('저장 완료. 다음으로 넘어가시겠습니까?');
   if (!svd) return;
   log('🔴 지금 말씀하세요! ("다음" 또는 "예")');
   let ans = await listenOnce(5);
   if ((ans.includes('다음') || ans.includes('예') || ans.includes('네') || ans.includes('응')) && svd) doNext(false);
-  else if (svd) log(folderLabel + ' 저장 완료 (대기 중 · 다음 버튼을 누르세요)');
+  else if (svd) log('저장 완료 대기 중 · 다음 버튼을 누르세요');
 };
 
 $('sBtn').onclick = async () => {
@@ -799,6 +897,7 @@ $('sBtn').onclick = async () => {
     bs.push({ n: fn, b: blob });
   }
   let sub = cleanDir(), folderLabel = sub ? ('Download/SK2/' + sub) : 'Download/SK2';
+  let savedNames = bs.map(x => x.n);
   if (picked) {
     try {
       let pName = decodeName(picked.name);
@@ -820,7 +919,7 @@ $('sBtn').onclick = async () => {
         await w.write(it.b); await w.close();
       }
       svd = true;
-      await fin(bs.length, folderLabel);
+      await fin(savedNames, folderLabel);
       return;
     } catch (e) {
       dirH = null;
@@ -838,7 +937,7 @@ $('sBtn').onclick = async () => {
     URL.revokeObjectURL(url);
   }
   svd = true;
-  await fin(bs.length, 'Download');
+  await fin(savedNames, 'Download');
 };
 
 $('rBtn').onclick = () => {
@@ -869,13 +968,14 @@ $('rBtn').onclick = () => {
 
 window.onload = async () => {
   loadPitMap();
+  let savedYm = defaultYm();
   let r = localStorage.getItem(K);
   if (r) {
     try {
       let o = JSON.parse(r);
       if (o.site) $('site').value = o.site;
-      if (o.ymBase) $('ymBase').value = o.ymBase;
-      if (o.subDir) $('subDir').value = o.subDir;
+      if (o.ymBase) savedYm = o.ymBase;
+      if (Array.isArray(o.createdYmList)) createdYmList = o.createdYmList;
       if (o.dng) { dng = o.dng; selBtn('dGrp', dng); }
       if (o.flr) { flr = o.flr; selBtn('fGrp', flr); }
       if (o.pmp) { pmp = true; $('pump').classList.add('act'); }
@@ -887,13 +987,13 @@ window.onload = async () => {
       if (o.pitHist && typeof o.pitHist === 'object') pitHist = o.pitHist;
     } catch (e) {}
   }
-  if (!$('ymBase').value) $('ymBase').value = defaultYm();
+  populateYmSelects(savedYm);
   const savedH = await loadDirHandle();
   if (savedH) dirH = savedH;
   updPath();
   renderPitLog();
   updateDongPitBubble();
-  const curVerTag = 'v0102-1632 (수정파일: main.js - 상세위치 커서보존/말풍선 총N개 배지 고정)';
+  const curVerTag = 'v0102-1743 (수정파일: index.html, style.css, map-cfg.js, board.js, main.js, dy-sync.js)';
   const lastVer = localStorage.getItem('sk2_last_ver_tag');
   if (lastVer !== curVerTag) {
     localStorage.setItem('sk2_last_ver_tag', curVerTag);

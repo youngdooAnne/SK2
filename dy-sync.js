@@ -75,6 +75,31 @@
     } catch (e) {}
     try { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) { return ''; }
   };
+
+  const buildPayloadContent = () => {
+    const payload = JSON.parse(JSON.stringify(PIT_MAP || {}));
+    payload._FOLDER_META = {
+      activeYm: typeof getYmPrefix === 'function' ? getYmPrefix() : '',
+      createdYmList: Array.isArray(createdYmList) ? createdYmList : []
+    };
+    return 'window.DEFAULT_PIT_MAP = ' + JSON.stringify(payload, null, 2) + ';\n';
+  };
+
+  const applyMetaFromParsed = parsed => {
+    if (!parsed || typeof parsed !== 'object') return;
+    const meta = parsed._FOLDER_META;
+    delete parsed._FOLDER_META;
+    if (meta && typeof meta === 'object') {
+      if (Array.isArray(meta.createdYmList)) {
+        const merged = new Set([...(Array.isArray(createdYmList) ? createdYmList : []), ...meta.createdYmList]);
+        createdYmList = Array.from(merged).filter(Boolean).sort();
+      }
+      const targetYm = meta.activeYm || (typeof getYmPrefix === 'function' ? getYmPrefix() : '');
+      if (typeof populateYmSelects === 'function') populateYmSelects(targetYm);
+      if (typeof updPath === 'function') updPath();
+      if (typeof sv === 'function') sv();
+    }
+  };
   const parsePitData = code => {
     const s = code.indexOf('{');
     const e = code.lastIndexOf('}');
@@ -103,6 +128,7 @@
       const data = await res.json();
       const parsed = parsePitData(fromBase64Utf8(data.content));
       if (parsed && typeof parsed === 'object') {
+        applyMetaFromParsed(parsed);
         PIT_MAP = parsed;
         savePitMapStorage();
         if (typeof curEditFloor !== 'undefined' && curEditFloor && $('cfgModal') && $('cfgModal').style.display === 'flex') {
@@ -110,8 +136,10 @@
         }
         if (typeof flr !== 'undefined' && flr && $('pit') && $('pit').value.trim()) {
           autoSelectDongByPit($('pit').value, 'silent');
+        } else if (typeof updateDongPitBubble === 'function') {
+          updateDongPitBubble();
         }
-        log('☁️ GitHub 최신 pit-data.js 불러오기 완료');
+        log('☁️ GitHub 최신 pit-data.js 및 폴더 이력 자동 동기화 완료');
       }
     } catch (e) {}
   };
@@ -129,6 +157,32 @@
       else delete PIT_MAP[targetFloor][dong];
     });
     savePitMapStorage();
+  };
+
+  window.pushMetaToGitHub = async () => {
+    const token = await loadTokenFromPhoneFile();
+    if (!token) return;
+    try {
+      const apiUrl = getApiUrl();
+      const headers = {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+      const getRes = await fetch(apiUrl + '?t=' + Date.now(), { cache: 'no-store', headers });
+      if (!getRes.ok) return;
+      const currentFile = await getRes.json();
+      await fetch(apiUrl, {
+        method: 'PUT',
+        cache: 'no-store',
+        headers,
+        body: JSON.stringify({
+          message: '저장폴더 기준 연월 자동 갱신 (' + (typeof getYmPrefix === 'function' ? getYmPrefix() : '') + ')',
+          content: toBase64Utf8(buildPayloadContent()),
+          sha: currentFile.sha
+        })
+      });
+    } catch (e) {}
   };
 
   const syncPitDataToGitHub = async () => {
@@ -158,14 +212,13 @@
       if (!getRes.ok) throw new Error('파일 조회 실패 (' + getRes.status + ') - 토큰 권한을 확인하세요.');
       const currentFile = await getRes.json();
 
-      const content = 'window.DEFAULT_PIT_MAP = ' + JSON.stringify(PIT_MAP, null, 2) + ';\n';
       const putRes = await fetch(apiUrl, {
         method: 'PUT',
         cache: 'no-store',
         headers,
         body: JSON.stringify({
           message: '현장 모바일 수정 (' + new Date().toLocaleString('ko-KR') + ')',
-          content: toBase64Utf8(content),
+          content: toBase64Utf8(buildPayloadContent()),
           sha: currentFile.sha
         })
       });
@@ -177,7 +230,7 @@
 
       savePitMapStorage();
       const fileMsg = savedToFile ? '\n(내 폰 SK2/' + TOKEN_FILE_NAME + ' 에도 새 토큰 저장됨)' : '';
-      alert('✅ GitHub(pit-data.js)에 괄호 상세위치까지 영구 저장 완료!' + fileMsg);
+      alert('✅ GitHub(pit-data.js)에 괄호 상세위치 및 폴더 이력까지 영구 저장 완료!' + fileMsg);
       log('☁️ GitHub pit-data.js 영구 저장 완료 (' + new Date().toLocaleTimeString('ko-KR') + ')');
     } finally {
       btn.disabled = false;
@@ -238,3 +291,5 @@
     initGhBox();
   }
 })();
+
+
