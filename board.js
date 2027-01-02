@@ -81,7 +81,7 @@ const drawBoardOverlay = (x, fileName, boxX, boxBottomY, scale = 1) => {
 
   x.font = 'bold ' + sFont + 'px sans-serif';
   const wSite = x.measureText(s).width;
-  x.font = 'bold ' + (17 * scale) + 'px sans-serif';
+  x.font = 'bold ' + (16 * scale) + 'px sans-serif';
   const prefixW = x.measureText(locPrefix).width;
   const wLoc = prefixW + x.measureText(locVal).width;
   x.font = 'bold ' + (16 * scale) + 'px sans-serif';
@@ -111,7 +111,7 @@ const drawBoardOverlay = (x, fileName, boxX, boxBottomY, scale = 1) => {
   x.fillText(s, bx + pad, by + Math.round(21 * scale), bw - pad * 2);
 
   x.fillStyle = '#1d4ed8';
-  x.font = 'bold ' + (17 * scale) + 'px sans-serif';
+  x.font = 'bold ' + (16 * scale) + 'px sans-serif';
   const valStartX = bx + pad + prefixW;
   const maxValW = bw - pad * 2 - prefixW;
   x.fillText(locPrefix, bx + pad, by + Math.round(45 * scale));
