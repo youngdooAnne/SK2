@@ -244,7 +244,32 @@ $('micBtn').onclick = async () => {
     speakNow('입력 완료');
   }
 };
+const saveOriginalToSubDir = async file => {
+  if (!('showDirectoryPicker' in window)) return;
+  try {
+    const picked = await openSK2Dir(false);
+    if (!picked) return;
+    const pName = decodeName(picked.name);
+    const sub = cleanDir();
+    let td;
+    if (isFloorSubDir(pName)) td = picked;
+    else {
+      const sk2Dir = pName.toLowerCase() === 'sk2' ? picked : await getOrCreateDir(picked, 'SK2');
+      if (sub) { td = subHandles.hasOwnProperty(sub) ? subHandles[sub] : await getOrCreateDir(sk2Dir, sub); subHandles[sub] = td; }
+      else td = sk2Dir;
+    }
+    const origDir = await getOrCreateDir(td, '원본사진');
+    const origName = file.name || ('IMG_' + Date.now() + '.jpg');
+    const fh = await origDir.getFileHandle(origName, { create: true });
+    const w = await fh.createWritable();
+    await w.write(file);
+    await w.close();
+    log('원본사진 폴더 즉시 저장됨: ' + origName);
+  } catch (e) {}
+};
+
 const add = fl => Array.from(fl).forEach(f => {
+  saveOriginalToSubDir(f);
   let objUrl = URL.createObjectURL(f);
   let im = new Image();
   im.onload = () => {

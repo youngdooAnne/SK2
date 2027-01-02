@@ -39,10 +39,10 @@ const inf = () => {
 };
 
 const makeFileName = idx => {
-  let { c } = inf();
+  let { p, c } = inf();
   let fShort = flrCode(flr);
   let cUnder = c.replace(/\s+/g, '_');
-  return new Array(fShort, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
+  return new Array(fShort, p, cUnder, idx + 1).filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '') + '.jpg';
 };
 
 const drwSingle = (baseCanvas, fileName) => {
@@ -52,35 +52,35 @@ const drwSingle = (baseCanvas, fileName) => {
   x.drawImage(baseCanvas, 0, 0, W, H);
   let { s, p, sub, l, c: ct, d } = inf();
   let hasSub = Boolean(sub);
-  let bw = 390, bh = hasSub ? 192 : 165, bx = 18, by = H - bh - 18;
-  x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(bx, by, bw, bh);
+  let bw = 390, bh = hasSub ? 156 : 134, bx = 18, by = H - bh - 18;
+  x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(bx, by, bw, bh);
   x.strokeStyle = '#1e3a8a'; x.lineWidth = 3; x.strokeRect(bx, by, bw, bh);
   x.fillStyle = '#111';
   let sFont = s.length > 20 ? 13.5 : 16;
   x.font = 'bold ' + sFont + 'px sans-serif';
-  x.fillText(s, bx + 12, by + 25, bw - 24);
+  x.fillText(s, bx + 12, by + 21, bw - 24);
 
   x.fillStyle = '#1d4ed8'; x.font = 'bold 17px sans-serif';
   const locPrefix = '위치: ';
   const prefixW = x.measureText(locPrefix).width;
   const valStartX = bx + 12 + prefixW;
   const maxValW = bw - 24 - prefixW;
-  x.fillText(locPrefix, bx + 12, by + 55);
-  x.fillText(new Array(l, p).filter(Boolean).join(' / ') || '-', valStartX, by + 55, maxValW);
+  x.fillText(locPrefix, bx + 12, by + 45);
+  x.fillText(new Array(l, p).filter(Boolean).join(' / ') || '-', valStartX, by + 45, maxValW);
 
-  let nextY = by + 85;
+  let nextY = by + 69;
   if (hasSub) {
     x.font = 'bold 16px sans-serif';
-    x.fillText(sub, valStartX, by + 81, maxValW);
-    nextY = by + 111;
+    x.fillText(sub, valStartX, by + 67, maxValW);
+    nextY = by + 91;
   }
 
   x.fillStyle = '#111'; x.font = '16px sans-serif';
   x.fillText('내용: ' + (ct || '-'), bx + 12, nextY, bw - 24);
-  x.fillStyle = '#555'; x.font = '15px sans-serif';
-  x.fillText('일자: ' + d, bx + 12, nextY + 29, bw - 24);
-  x.fillStyle = '#334155'; x.font = '12px sans-serif';
-  x.fillText('파일: ' + fileName, bx + 12, nextY + 57, bw - 24);
+  x.fillStyle = '#333'; x.font = '15px sans-serif';
+  x.fillText('일자: ' + d, bx + 12, nextY + 23, bw - 24);
+  x.fillStyle = '#1e293b'; x.font = '12px sans-serif';
+  x.fillText('파일: ' + fileName, bx + 12, nextY + 45, bw - 24);
   return c;
 };
 const drwGroup = (g, fileName) => {
